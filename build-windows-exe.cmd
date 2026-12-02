@@ -39,7 +39,7 @@ set "LOG=%PROJ%\build-unity.log"
 echo.
 echo [2/3] Запускаю Unity без интерфейса. Первый запуск импортирует проект -
 echo       это может занять 5-15 минут. Не закрывайте окно.
-"%UNITY_EXE%" -quit -batchmode -nographics -projectPath "%PROJ%" -executeMethod BuildAndProbesMenu.BuildWindowsAuto -logFile "%LOG%"
+"%UNITY_EXE%" -quit -batchmode -projectPath "%PROJ%" -executeMethod BuildAndProbesMenu.BuildWindowsAuto -logFile "%LOG%"
 if errorlevel 1 goto :build_failed
 
 if not exist "%PROJ%\builds\Windows\KamenSerdtsa.exe" goto :build_failed

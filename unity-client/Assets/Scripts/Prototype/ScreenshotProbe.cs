@@ -1,5 +1,6 @@
 using System;
 using System.Collections;
+using System.Collections.Generic;
 using System.IO;
 using UnityEngine;
 
@@ -44,18 +45,99 @@ namespace KamenSerdtsa.Prototype
                 camera.transform.LookAt(new Vector3((float)pose.x, (float)pose.y + .8f, (float)pose.z));
                 for (int i = 0; i < WarmupFrames; i++) yield return new WaitForEndOfFrame();
                 string file = "shot-" + (string.IsNullOrEmpty(pose.name) ? "pose" : pose.name) + ".png";
-                // ReadPixels + EncodeToPNG instead of ScreenCapture.Screenshot():
-                // the same result (PNG in persistentDataPath), no dependency on the
-                // ScreenCapture API that failed to resolve in one real build.
                 yield return new WaitForEndOfFrame();
                 var shot = new Texture2D(Screen.width, Screen.height, TextureFormat.RGB24, false);
                 shot.ReadPixels(new Rect(0f, 0f, Screen.width, Screen.height), 0, 0);
                 shot.Apply();
                 string path = Path.Combine(Application.persistentDataPath, file);
-                File.WriteAllBytes(path, shot.EncodeToPNG());
+                File.WriteAllBytes(path, EncodePng(shot));
                 Destroy(shot);
                 Debug.Log("ScreenshotProbe: " + path + " снят из позы " + pose.name);
             }
+        }
+
+        // Собственный PNG-энкодер: только CoreModule (GetPixels32) и System.IO.
+        // ImageConversion.EncodeToPNG и ScreenCapture.Screenshot живут в
+        // опциональных модулях (ImageConversionModule / ScreenCaptureModule),
+        // которые не подключаются к ссылкам при -nographics и не всегда
+        // резолвятся в реальной сборке Unity 6000 (CS0103/CS1061 из логов).
+        // Deflate — несжатые stored-блоки: корректный PNG, открывается любым
+        // просмотрщиком; алгоритм проверен независимо (zlib + CRC по чанкам).
+        static byte[] EncodePng(Texture2D tex)
+        {
+            Color32[] px = tex.GetPixels32(); // row-major, сверху вниз
+            int w = tex.width, h = tex.height;
+            var raw = new byte[h * (1 + w * 3)]; // фильтр-байт 0 + RGB на каждый ряд
+            int o = 0;
+            for (int y = 0; y < h; y++)
+            {
+                raw[o++] = 0;
+                int row = y * w;
+                for (int x = 0; x < w; x++)
+                {
+                    Color32 c = px[row + x];
+                    raw[o++] = c.r; raw[o++] = c.g; raw[o++] = c.b;
+                }
+            }
+            using (var ms = new MemoryStream())
+            {
+                var sig = new byte[] { 137, 80, 78, 71, 13, 10, 26, 10 };
+                ms.Write(sig, 0, sig.Length);
+                var ihdr = new byte[13];
+                Be32(ihdr, 0, w); Be32(ihdr, 4, h);
+                ihdr[8] = 8;  // глубина 8 бит
+                ihdr[9] = 2;  // цвет RGB
+                Chunk(ms, "IHDR", ihdr);
+                // zlib-поток: заголовок + stored deflate-блоки (максимум 65535 байт) + adler32
+                var idat = new List<byte> { 0x78, 0x01 };
+                for (int pos = 0; pos < raw.Length; )
+                {
+                    int len = Math.Min(65535, raw.Length - pos);
+                    bool last = pos + len >= raw.Length;
+                    idat.Add((byte)(last ? 1 : 0));
+                    idat.Add((byte)len); idat.Add((byte)(len >> 8));
+                    idat.Add((byte)(~len)); idat.Add((byte)((~len) >> 8));
+                    for (int i = 0; i < len; i++) idat.Add(raw[pos + i]);
+                    pos += len;
+                }
+                if (raw.Length == 0) { idat.Add(1); idat.Add(0); idat.Add(0); idat.Add(255); idat.Add(255); }
+                uint a = 1, b = 0;
+                for (int i = 0; i < raw.Length; i++) { a = (a + raw[i]) % 65521u; b = (b + a) % 65521u; }
+                uint adler = (b << 16) | a;
+                idat.Add((byte)(adler >> 24)); idat.Add((byte)(adler >> 16)); idat.Add((byte)(adler >> 8)); idat.Add((byte)adler);
+                Chunk(ms, "IDAT", idat.ToArray());
+                Chunk(ms, "IEND", new byte[0]);
+                return ms.ToArray();
+            }
+        }
+
+        // Чанк PNG: длина (BE), тип, данные, CRC32 (BE).
+        static void Chunk(Stream s, string type, byte[] data)
+        {
+            var t = new byte[4];
+            for (int i = 0; i < 4; i++) t[i] = (byte)type[i];
+            var lenB = new byte[4];
+            Be32(lenB, 0, data.Length);
+            s.Write(lenB, 0, 4); s.Write(t, 0, 4); s.Write(data, 0, data.Length);
+            uint crc = 0xFFFFFFFFu;
+            for (int i = 0; i < 4; i++) crc = CrcByte(crc, t[i]);
+            for (int i = 0; i < data.Length; i++) crc = CrcByte(crc, data[i]);
+            crc ^= 0xFFFFFFFFu;
+            var cb = new byte[4];
+            cb[0] = (byte)(crc >> 24); cb[1] = (byte)(crc >> 16); cb[2] = (byte)(crc >> 8); cb[3] = (byte)crc;
+            s.Write(cb, 0, 4);
+        }
+
+        static uint CrcByte(uint crc, byte v)
+        {
+            crc ^= v;
+            for (int k = 0; k < 8; k++) crc = (crc & 1u) != 0 ? (crc >> 1) ^ 0xEDB88320u : crc >> 1;
+            return crc;
+        }
+
+        static void Be32(byte[] buf, int at, int v)
+        {
+            buf[at] = (byte)(v >> 24); buf[at + 1] = (byte)(v >> 16); buf[at + 2] = (byte)(v >> 8); buf[at + 3] = (byte)v;
         }
     }
 }
