@@ -4,6 +4,7 @@ using UnityEngine;
 using UnityEngine.SceneManagement;
 using KamenSerdtsa.Prototype;
 using KamenSerdtsa.UI;
+using KamenSerdtsa.World;
 
 public static class CreatePrototypeScene
 {
@@ -28,6 +29,7 @@ public static class CreatePrototypeScene
         sun.type = LightType.Directional;
         sun.transform.rotation = Quaternion.Euler(50, -35, 0);
         new GameObject("Offline Reference").AddComponent<TerrainPreview>();
+        new GameObject("Reference World").AddComponent<ReferenceWorld>();
         new GameObject("Live Link").AddComponent<PrototypeLiveLink>();
         if (!AssetDatabase.IsValidFolder("Assets/Scenes")) AssetDatabase.CreateFolder("Assets", "Scenes");
         const string path = "Assets/Scenes/OfflinePrototype.unity";

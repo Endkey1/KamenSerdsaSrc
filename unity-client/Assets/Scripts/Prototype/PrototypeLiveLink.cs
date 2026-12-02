@@ -27,6 +27,7 @@ namespace KamenSerdtsa.Prototype
             public readonly PositionBuffer Buffer = new PositionBuffer();
             public double X, Z, Y, Rotation; public ushort EncodedHp, BagCount;
             public double MaxHp; public uint Owner; public bool Own, Selected;
+            public string Name; public byte State;
         }
         class LiveCarriage { public Transform Marker; public double X, Z; }
 
@@ -46,6 +47,10 @@ namespace KamenSerdtsa.Prototype
         string status = "Живая сессия не запущена. Заполните адрес и токен ниже.";
         string lastError = "";
         int buildingCount, fxCount; double lastServerTime;
+        // Wallet/state for the HUD page, fed by the server 'me' event.
+        readonly Dictionary<string, double> myRes = new Dictionary<string, double>();
+        readonly List<KeyValuePair<string, List<uint>>> squads = new List<KeyValuePair<string, List<uint>>>();
+        int pop, popMax = 10, targetsMax = 3;
         // Port of entities.js netClock: _off, _jit, _D and the render delay.
         double? clockOff; double clockJit = .03, clockDelay = .14; int clockFar;
         bool disposed; double clickGuard;
@@ -111,8 +116,7 @@ namespace KamenSerdtsa.Prototype
         }
 
         // ---- packet intake (background thread) ------------------------------------
-        void OnPacket(SocketPacket packet, int generation)
-        {
+        void OnPacket(SocketPacket packet, int generation)        {
             if (packet.Type != 2 && packet.Type != 5) return;
             string name; try { name = SessionJson.EventName(packet.Json); } catch { return; }
             switch (name)
@@ -138,6 +142,14 @@ namespace KamenSerdtsa.Prototype
                     JArray rem = null; try { rem = JArray.Parse(packet.Json); } catch { return; }
                     mainThread.Enqueue(() => { if (rem.Count > 1 && rem[1] is JObject o && o["id"] != null && uint.TryParse(o["id"].ToString(), out uint id)) RemoveUnit(id); });
                     break;
+                case "me":
+                    JArray me = null; try { me = JArray.Parse(packet.Json); } catch { return; }
+                    mainThread.Enqueue(() => ApplyMe(me.Count > 1 ? me[1] as JObject : null));
+                    break;
+                case "unit:meta":
+                    JArray meta = null; try { meta = JArray.Parse(packet.Json); } catch { return; }
+                    mainThread.Enqueue(() => ApplyUnitMeta(meta.Count > 1 ? meta[1] as JObject : null));
+                    break;
                 case "building:add": case "building:remove": case "building:update":
                     JArray b = null; try { b = JArray.Parse(packet.Json); } catch { return; }
                     mainThread.Enqueue(() => buildingCount += name == "building:add" ? 1 : name == "building:remove" ? -1 : 0);
@@ -146,6 +158,49 @@ namespace KamenSerdtsa.Prototype
         }
 
         // ---- world application (main thread) --------------------------------------
+        void ApplyMe(JObject d)
+        {
+            if (d == null) return;
+            if (d["res"] is JObject res)
+            {
+                myRes.Clear();
+                foreach (var property in res.Properties())
+                    if (property.Value is JValue v && (v.Type == JTokenType.Integer || v.Type == JTokenType.Float))
+                        myRes[property.Name] = v.Value<double>();
+            }
+            pop = d["pop"]?.Value<int>() ?? pop;
+            popMax = d["popMax"]?.Value<int>() ?? popMax;
+            targetsMax = d["targetsMax"]?.Value<int>() ?? targetsMax;
+            if (d["squads"] is JArray list)
+            {
+                squads.Clear();
+                foreach (var item in list)
+                {
+                    if (!(item is JObject s) || s["name"] == null) continue;
+                    var ids = new List<uint>();
+                    if (s["ids"] is JArray idList)
+                        foreach (var id in idList)
+                            if (uint.TryParse(id.ToString(), out uint parsed)) ids.Add(parsed);
+                    squads.Add(new KeyValuePair<string, List<uint>>(s["name"].ToString(), ids));
+                }
+            }
+        }
+
+        void ApplyUnitMeta(JObject d)
+        {
+            if (d == null || d["id"] == null || !uint.TryParse(d["id"].ToString(), out uint id) || !units.TryGetValue(id, out LiveUnit unit)) return;
+            unit.Name = d["name"]?.ToString() ?? unit.Name;
+            if (d["maxHp"] is JValue mh) unit.MaxHp = mh.Value<double>();
+        }
+
+        double UnitHealth(LiveUnit unit)
+        {
+            if (unit.MaxHp <= 0) return 0;
+            // Same scale as UnitStateCodec.Health: hp u16 clamps to maxHp.
+            double scale = unit.MaxHp > 65000.0 ? unit.MaxHp / 65000.0 : 1.0;
+            return Math.Min(unit.EncodedHp * scale, unit.MaxHp);
+        }
+
         void ApplyInit(JObject d)
         {
             if (d == null) return;
@@ -171,6 +226,7 @@ namespace KamenSerdtsa.Prototype
             {
                 X = d["x"]?.Value<double>() ?? 0, Z = d["z"]?.Value<double>() ?? 0, Y = d["y"]?.Value<double>() ?? 0,
                 MaxHp = d["maxHp"]?.Value<double>() ?? 0, Owner = d["owner"] is JValue o && uint.TryParse(o.ToString(), out uint ow) ? ow : 0,
+                Name = d["name"]?.ToString() ?? "",
             };
             unit.Own = myUid != 0 && unit.Owner == myUid;
             var marker = GameObject.CreatePrimitive(PrimitiveType.Capsule);
@@ -199,7 +255,7 @@ namespace KamenSerdtsa.Prototype
                     if (!units.TryGetValue(s.Id, out LiveUnit unit)) continue;
                     unit.X = s.X; unit.Z = s.Z; unit.Y = s.Y; unit.Rotation = s.Rotation;
                     if (!double.IsNaN(st)) unit.Buffer.Push(st, s.X, s.Z);
-                    unit.EncodedHp = s.EncodedHp; unit.BagCount = s.BagCount;
+                    unit.EncodedHp = s.EncodedHp; unit.BagCount = s.BagCount; unit.State = s.State;
                     PlaceMarker(s.Id, unit);
                 }
             if (d["c"] is JArray c)
@@ -284,8 +340,32 @@ namespace KamenSerdtsa.Prototype
                 {
                     uiStateTimer = 0;
                     var ids = Ids();
+                    var rows = new List<BridgeProtocol.HudUnitRow>();
+                    foreach (var pair in units)
+                    {
+                        if (!pair.Value.Own) continue;
+                        if (rows.Count >= BridgeProtocol.MaxHudRows) break;
+                        var unit = pair.Value;
+                        rows.Add(new BridgeProtocol.HudUnitRow
+                        {
+                            Id = pair.Key,
+                            Name = string.IsNullOrEmpty(unit.Name) ? "Юнит #" + pair.Key : unit.Name,
+                            State = unit.State,
+                            Hp = UnitHealth(unit),
+                            MaxHp = unit.MaxHp,
+                            BagCount = unit.BagCount,
+                            Guard = false,
+                        });
+                    }
+                    var resList = new List<KeyValuePair<string, double>>(myRes.Count);
+                    foreach (var pair in myRes) resList.Add(pair);
+                    var squadList = new List<KeyValuePair<string, IReadOnlyList<uint>>>(squads.Count);
+                    foreach (var pair in squads) squadList.Add(new KeyValuePair<string, IReadOnlyList<uint>>(pair.Key, pair.Value));
                     ultralight.PushState(BridgeProtocol.StateJson(session != null ? session.State.ToString() : "Stopped",
-                        status, lastError, units.Count, ids, lastFps));
+                        status, lastError, units.Count, ids, lastFps,
+                        myRes.Count > 0 ? BridgeProtocol.MeJson(pop, popMax, targetsMax, resList) : null,
+                        BridgeProtocol.UnitRowsJson(rows),
+                        squads.Count > 0 ? BridgeProtocol.SquadsJson(squadList) : null));
                 }
             }
             if (session == null || session.State != SessionState.Ready) return;

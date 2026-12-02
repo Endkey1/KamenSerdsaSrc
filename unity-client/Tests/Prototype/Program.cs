@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using System.Security.Cryptography;
@@ -140,6 +141,52 @@ static class Program
         TestBridgeProtocol();
         if (args.Length > 1) TestCamera(args[1]);
         if (args.Length > 2) TestHeights(terrain, args[2]);
+        if (args.Length > 4) TestReferenceWorldReader(args[3], args[4]);
         Console.WriteLine("Terrain, token store, camera, height, command, audio and bridge tests passed. DPAPI itself requires Windows testing.");
+    }
+
+    static void TestReferenceWorldReader(string modelsPath, string instancesPath)
+    {
+        Check(ReferenceWorldReader.TryLoad(modelsPath, instancesPath, out var pack, out var error), "pack load: " + error);
+        Check(pack.Models.Count == 13, "13 models, got " + pack.Models.Count);
+        string[] expected = { "tree-oak", "tree-pine", "tree-birch", "tree-ancient", "rock", "iron", "gold", "bush", "sapling", "emerald", "diamond", "obsidian", "berries" };
+        foreach (var name in expected) Check(pack.Find(name) != null, "model " + name);
+        Check(pack.Instances.Count > 10000, "instances present, got " + pack.Instances.Count);
+        Check(pack.Seed == 12345 && pack.Gen == 3, "instance seed/gen");
+        // kind mapping must resolve every exported instance to a model
+        foreach (var inst in pack.Instances)
+        {
+            byte k = inst.Kind;
+            string resolved = k == 0 ? "tree-oak" : k == 1 ? "tree-pine" : k == 2 ? "tree-birch" : k == 3 ? "tree-ancient" : k == 4 ? "rock"
+                : k == 5 ? "iron" : k == 6 ? "gold" : k == 7 ? "bush" : k == 9 ? "sapling" : k == 10 ? "emerald"
+                : k == 11 ? "diamond" : k == 12 ? "obsidian" : k == ReferenceWorldReader.BerryKind ? "berries" : null;
+            Check(resolved != null && pack.Find(resolved) != null, "kind " + k + " resolves");
+        }
+        foreach (var inst in pack.Instances) Check(inst.X >= -1 && inst.X <= 2689 && inst.Z >= -1 && inst.Z <= 2689 && inst.Scale >= 0 && inst.Scale < 100, "instance bounds");
+        // truncated files are rejected
+        foreach (var path in new[] { modelsPath, instancesPath })
+        {
+            var bytes = File.ReadAllBytes(path);
+            bool rejected = ReferenceWorldReader.TryLoad(path + ".missing", instancesPath, out _, out _) == false;
+            Check(rejected, "missing file rejected");
+            var truncated = Path.Combine(Path.GetTempPath(), "kamen-trunc-" + Guid.NewGuid().ToString("N"));
+            File.WriteAllBytes(truncated, bytes.AsSpan(0, bytes.Length / 2).ToArray());
+            Check(!ReferenceWorldReader.TryLoad(truncated, truncated == modelsPath ? instancesPath : modelsPath, out _, out _), path + " truncated rejected");
+            File.Delete(truncated);
+        }
+        Check(!ReferenceWorldReader.TryLoad(modelsPath, instancesPath, out _, out _) == false, "idempotent");
+        // malformed JSON fragments never reach the state string
+        Check(BridgeProtocol.StateJson("Ready", "", "", 0, new uint[0], 60, "{\"pop\":5}", "[{\"i\":1}]", null).Contains("\"me\":{\"pop\":5}"), "state me");
+        Check(BridgeProtocol.StateJson("Ready", "", "", 0, null, 60, null, null, null).IndexOf("\"me\"", StringComparison.Ordinal) < 0, "no me when absent");
+        var me = BridgeProtocol.MeJson(7, 10, 3, new List<KeyValuePair<string, double>> { new KeyValuePair<string, double>("wood", 1234.5), new KeyValuePair<string, double>("bad\"key", 2), new KeyValuePair<string, double>("nan", double.NaN) });
+        Check(me.Contains("\"wood\":1234.5") && me.Contains("\"bad\\\"key\":2") && me.Contains("\"nan\":0"), "me json: " + me);
+        var rows = new List<BridgeProtocol.HudUnitRow>();
+        for (int i = 0; i < BridgeProtocol.MaxHudRows + 5; i++) rows.Add(new BridgeProtocol.HudUnitRow { Id = (uint)i + 1, Name = "Юнит" + i, State = 1, Hp = 90, MaxHp = 100, BagCount = 2, Guard = true });
+        var rowsJson = BridgeProtocol.UnitRowsJson(rows);
+        Check(rowsJson.Split(new[] { "{\"i\":" }, StringSplitOptions.None).Length - 1 == BridgeProtocol.MaxHudRows, "rows capped");
+        Check(rowsJson.Contains("\\u042e") || rowsJson.Contains("Юнит"), "rows escaped");
+        Check(BridgeProtocol.UnitRowsJson(new List<BridgeProtocol.HudUnitRow>()) == "[]", "rows empty");
+        var squads = BridgeProtocol.SquadsJson(new List<KeyValuePair<string, IReadOnlyList<uint>>> { new KeyValuePair<string, IReadOnlyList<uint>>("Первый", new uint[] { 1, 2, 3 }) });
+        Check(squads.Contains("\"n\":\"Первый\"") && squads.Contains("\"ids\":[1,2,3]"), "squads json");
     }
 }

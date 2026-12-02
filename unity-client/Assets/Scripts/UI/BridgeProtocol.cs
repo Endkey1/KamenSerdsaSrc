@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.Globalization;
 using System.Text;
 
@@ -197,6 +198,14 @@ namespace KamenSerdtsa.UI
         // Host -> page status push. Small fixed shape; no player-sensitive data.
         public static string StateJson(string sessionState, string status, string error, int unitCount, uint[] selectedIds, double fps)
         {
+            return StateJson(sessionState, status, error, unitCount, selectedIds, fps, null, null, null);
+        }
+
+        // Extended push for the 1:1 HUD page: wallet + selected unit rows + squads.
+        // Each fragment must already be BridgeProtocol-produced JSON (or null).
+        public static string StateJson(string sessionState, string status, string error, int unitCount, uint[] selectedIds, double fps,
+            string meJson, string unitRowsJson, string squadsJson)
+        {
             var b = new StringBuilder(256);
             b.Append("{\"type\":\"state\",\"session\":").Append(Json(sessionState ?? ""))
              .Append(",\"status\":").Append(Json(status ?? ""))
@@ -213,9 +222,107 @@ namespace KamenSerdtsa.UI
                 }
                 b.Append(']');
             }
-            b.Append(",\"fps\":").Append(double.IsNaN(fps) || double.IsInfinity(fps) || fps < 0 || fps > 10000 ? "0" : fps.ToString("F1", CultureInfo.InvariantCulture))
-             .Append('}');
+            b.Append(",\"fps\":").Append(double.IsNaN(fps) || double.IsInfinity(fps) || fps < 0 || fps > 10000 ? "0" : fps.ToString("F1", CultureInfo.InvariantCulture));
+            if (!string.IsNullOrEmpty(meJson) && meJson.Length <= 8192) b.Append(",\"me\":").Append(meJson);
+            if (!string.IsNullOrEmpty(unitRowsJson) && unitRowsJson.Length <= 48 * 1024) b.Append(",\"unitRows\":").Append(unitRowsJson);
+            if (!string.IsNullOrEmpty(squadsJson) && squadsJson.Length <= 16384) b.Append(",\"squads\":").Append(squadsJson);
+            b.Append('}');
             return b.ToString();
+        }
+
+        public const int MaxHudRows = 120, MaxResKeys = 32, MaxSquads = 64;
+
+        public struct HudUnitRow
+        {
+            public uint Id;
+            public string Name;
+            public byte State, Rank;
+            public double Hp, MaxHp;
+            public ushort BagCount;
+            public bool Guard;
+        }
+
+        // Port of hud.js fmt() so the page and the host agree on display values.
+        public static string MeJson(int pop, int popMax, int targetsMax, IReadOnlyList<KeyValuePair<string, double>> resources)
+        {
+            var b = new StringBuilder(256);
+            b.Append("{\"pop\":").Append(ClampInt(pop, 0, 1000000))
+             .Append(",\"popMax\":").Append(ClampInt(popMax, 0, 1000000))
+             .Append(",\"targetsMax\":").Append(ClampInt(targetsMax, 0, 1000))
+             .Append(",\"res\":{");
+            bool first = true; int added = 0;
+            if (resources != null)
+                foreach (var pair in resources)
+                {
+                    if (added >= MaxResKeys) break;
+                    if (string.IsNullOrEmpty(pair.Key)) continue;
+                    if (!first) b.Append(',');
+                    first = false;
+                    b.Append(Json(pair.Key)).Append(':').Append(ClampNum(pair.Value));
+                    added++;
+                }
+            b.Append("}}");
+            return b.ToString();
+        }
+
+        public static string UnitRowsJson(IReadOnlyList<HudUnitRow> rows)
+        {
+            var b = new StringBuilder(1024);
+            b.Append('[');
+            int added = 0;
+            if (rows != null)
+                foreach (var row in rows)
+                {
+                    if (added >= MaxHudRows) break;
+                    if (added > 0) b.Append(',');
+                    b.Append("{\"i\":").Append(row.Id.ToString(CultureInfo.InvariantCulture))
+                     .Append(",\"n\":").Append(Json((row.Name ?? "").Substring(0, Math.Min(row.Name == null ? 0 : row.Name.Length, 64))))
+                     .Append(",\"s\":").Append(row.State)
+                     .Append(",\"h\":").Append(ClampNum(row.Hp))
+                     .Append(",\"m\":").Append(ClampNum(row.MaxHp))
+                     .Append(",\"b\":").Append(ClampInt(row.BagCount, 0, 65535))
+                     .Append(",\"g\":").Append(row.Guard ? '1' : '0')
+                     .Append('}');
+                    added++;
+                }
+            b.Append(']');
+            return b.ToString();
+        }
+
+        public static string SquadsJson(IReadOnlyList<KeyValuePair<string, IReadOnlyList<uint>>> squads)
+        {
+            var b = new StringBuilder(256);
+            b.Append('[');
+            int added = 0;
+            if (squads != null)
+                foreach (var squad in squads)
+                {
+                    if (added >= MaxSquads) break;
+                    if (added > 0) b.Append(',');
+                    b.Append("{\"n\":").Append(Json(squad.Key ?? "")).Append(",\"ids\":[");
+                    int ids = 0;
+                    if (squad.Value != null)
+                        foreach (uint id in squad.Value)
+                        {
+                            if (ids >= 200) break;
+                            if (ids > 0) b.Append(',');
+                            b.Append(id.ToString(CultureInfo.InvariantCulture));
+                            ids++;
+                        }
+                    b.Append("]}");
+                    added++;
+                }
+            b.Append(']');
+            return b.ToString();
+        }
+
+        static int ClampInt(long v, int min, int max) { return v < min ? min : v > max ? max : (int)v; }
+        static string ClampNum(double v)
+        {
+            if (double.IsNaN(v) || double.IsInfinity(v)) return "0";
+            if (v < -1000000000.0) v = -1000000000.0;
+            if (v > 1000000000.0) v = 1000000000.0;
+            return v.ToString("0.###", CultureInfo.InvariantCulture);
         }
 
         public static string Json(string value)

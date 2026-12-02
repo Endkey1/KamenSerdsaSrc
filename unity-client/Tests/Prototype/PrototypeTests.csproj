@@ -3,6 +3,7 @@
   <ItemGroup>
     <Compile Include="Program.cs" />
     <Compile Include="../../Assets/Scripts/World/TerrainReference.cs" />
+    <Compile Include="../../Assets/Scripts/World/ReferenceWorldReader.cs" />
     <Compile Include="../../Assets/Scripts/Input/CameraRigState.cs" />
     <Compile Include="../../Assets/Scripts/Input/GameCommands.cs" />
     <Compile Include="../../Assets/Scripts/Audio/SoundAttenuation.cs" />

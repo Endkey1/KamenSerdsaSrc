@@ -38,13 +38,15 @@ if (!run('1/6 Извлечение игры из RAR', nodeBin, ['tools/setup/ex
 if (!run('2/6 Зависимости (npm ci)', 'npm ci', [], { shell: true })) process.exit(1);
 run('3/6 Все Node-тесты (npm test)', nodeBin, ['--test'], { env: { PATH_WORKER: '0' } });
 
-// Terrain for the Unity scene: needed for PrototypeTests and for building the EXE.
+// Terrain and baked world models for the Unity scene: needed for PrototypeTests and for building the EXE.
 const unityTerrain = join(repo, 'unity-client', 'Assets', 'StreamingAssets', 'KamenPrototype');
-if (existsSync(join(unityTerrain, 'terrain.kst'))) skip('4/6 Рельеф для Unity-сцены', 'unity-client/Assets/StreamingAssets/KamenPrototype/terrain.kst уже существует (seed 12345 не менялся)');
+if (existsSync(join(unityTerrain, 'terrain.kst'))) skip('4/6 Рельеф для Unity-сцены (terrain.kst)', 'уже существует (seed 12345 не менялся)');
 else {
   rmSync(unityTerrain, { recursive: true, force: true }); // export-terrain требует новую папку
   run('4/6 Рельеф для Unity-сцены (terrain.kst, warehouse.glb)', nodeBin, ['tools/unity-prototype/export-terrain.mjs', unityTerrain, '12345', '3']) || process.exit(1);
 }
+if (existsSync(join(unityTerrain, 'models.kst')) && existsSync(join(unityTerrain, 'resources.kst'))) skip('4/6 Модели мира (models.kst, resources.kst)', 'уже существуют');
+else run('4/6 Модели мира (деревья, руда, кусты + 83к инстансов)', nodeBin, ['tools/unity-prototype/export-models-pack.mjs', unityTerrain, '12345', '3']) || process.exit(1);
 
 const dotnet = haveDotnet();
 if (!dotnet) skip('5/6 C#-тесты и интеграция с сервером', 'не найден dotnet в PATH (нужен .NET SDK 8); Node-проверки выше от этого не зависят');
@@ -57,8 +59,8 @@ else {
   run('5/6 C#-тесты сети', 'dotnet', ['run', '--project', 'unity-client/Tests/Network/NetworkTests.csproj', '--', net]) &&
   run('5/6 фикстуры камеры', nodeBin, ['tools/unity-prototype/make-camera-fixtures.mjs', cam]) &&
   run('5/6 фикстуры высот', nodeBin, ['tools/unity-prototype/make-terrain-height-fixtures.mjs', height]) &&
-  run('5/6 C#-тесты прототипа (рельеф, камера, высоты, команды, мост)', 'dotnet',
-    ['run', '--project', 'unity-client/Tests/Prototype/PrototypeTests.csproj', '--', join(unityTerrain, 'terrain.kst'), cam, height]) &&
+  run('5/6 C#-тесты прототипа (рельеф, камера, высоты, команды, мост, паки мира)', 'dotnet',
+    ['run', '--project', 'unity-client/Tests/Prototype/PrototypeTests.csproj', '--', join(unityTerrain, 'terrain.kst'), cam, height, join(unityTerrain, 'models.kst'), join(unityTerrain, 'resources.kst')]) &&
   run('5/6 Интеграция с настоящим сервером', nodeBin, ['tools/unity-prototype/run-socket-integration.mjs'], { env: { DOTNET: 'dotnet' } });
 }
 run('6/6 Позы для сравнения скриншотов', nodeBin, ['tools/unity-prototype/make-shot-poses.mjs', 'unity-prototype-output/shots', '12345', '3']);

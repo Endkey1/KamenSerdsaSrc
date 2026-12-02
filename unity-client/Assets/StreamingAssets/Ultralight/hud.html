@@ -2,76 +2,2001 @@
 <html lang="ru">
 <head>
 <meta charset="utf-8">
-<title>Камень сердца — прототип HUD (Ultralight)</title>
+<title>Камень сердца — HUD (Ultralight)</title>
 <style>
-  /* Prototype page. The original interface is public/css + hud.js: adapting it
-     1:1 still requires the dependency work listed in unity-client/README.md. */
-  html, body { margin: 0; padding: 0; width: 100%; height: 100%; overflow: hidden;
-    font-family: "Segoe UI", Arial, sans-serif; background: transparent; color: #e8dcc8; }
-  body { -webkit-user-select: none; user-select: none; }
-  #top { position: fixed; top: 10px; left: 12px; right: 12px; display: flex; gap: 8px; pointer-events: none; }
-  .panel { background: rgba(24, 30, 18, .88); border: 1px solid #4a3b28; border-radius: 8px;
-    padding: 8px 12px; font-size: 13px; pointer-events: auto; }
-  #status b { color: #ffd97a; }
-  #actions { position: fixed; right: 12px; bottom: 12px; display: flex; gap: 6px; }
-  button { background: #2e3b22; color: #e8dcc8; border: 1px solid #5a4a30; border-radius: 6px;
-    padding: 6px 14px; font-size: 13px; cursor: pointer; }
-  button:hover { background: #3c4d2c; }
-  #err { color: #ff9a7a; font-size: 12px; max-width: 420px; white-space: pre-wrap; }
-  .dim { color: #9a8a6e; }
-  #help { position: fixed; left: 12px; bottom: 12px; font-size: 12px; color: #b8a888; pointer-events: none; }
+@font-face {
+  font-family: 'Manrope';
+  font-style: normal;
+  font-weight: 400 800;
+  font-display: swap;
+  src: url(fonts/manrope-cyrillic-ext-400_800.woff2) format('woff2');
+  unicode-range: U+0460-052F, U+1C80-1C8A, U+20B4, U+2DE0-2DFF, U+A640-A69F, U+FE2E-FE2F;
+}
+@font-face {
+  font-family: 'Manrope';
+  font-style: normal;
+  font-weight: 400 800;
+  font-display: swap;
+  src: url(fonts/manrope-cyrillic-400_800.woff2) format('woff2');
+  unicode-range: U+0301, U+0400-045F, U+0490-0491, U+04B0-04B1, U+2116;
+}
+@font-face {
+  font-family: 'Manrope';
+  font-style: normal;
+  font-weight: 400 800;
+  font-display: swap;
+  src: url(fonts/manrope-latin-400_800.woff2) format('woff2');
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+@font-face {
+  font-family: 'Unbounded';
+  font-style: normal;
+  font-weight: 500 800;
+  font-display: swap;
+  src: url(fonts/unbounded-cyrillic-ext-500_800.woff2) format('woff2');
+  unicode-range: U+0460-052F, U+1C80-1C8A, U+20B4, U+2DE0-2DFF, U+A640-A69F, U+FE2E-FE2F;
+}
+@font-face {
+  font-family: 'Unbounded';
+  font-style: normal;
+  font-weight: 500 800;
+  font-display: swap;
+  src: url(fonts/unbounded-cyrillic-500_800.woff2) format('woff2');
+  unicode-range: U+0301, U+0400-045F, U+0490-0491, U+04B0-04B1, U+2116;
+}
+@font-face {
+  font-family: 'Unbounded';
+  font-style: normal;
+  font-weight: 500 800;
+  font-display: swap;
+  src: url(fonts/unbounded-latin-500_800.woff2) format('woff2');
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+</style>
+<style>
+:root {
+  --panel: rgba(30, 36, 46, 0.82);
+  --panel2: rgba(46, 54, 68, 0.9);
+  --line: rgba(255, 255, 255, 0.10);
+  --text: #f4f1e8;
+  --mute: #b7b3a6;
+  --gold: #f2c24a;
+  --good: #6fd36f;
+  --bad: #ff6b5e;
+  --warn: #ffb547;
+  --accent: #5aa7e8;
+  --r: 12px;
+}
+* { box-sizing: border-box; }
+html, body { margin: 0; height: 100%; overflow: hidden; background: #9fc7e0; font-family: 'Segoe UI', 'Trebuchet MS', system-ui, -apple-system, sans-serif; color: var(--text); user-select: none; -webkit-user-select: none; }
+canvas#gl { position: fixed; inset: 0; width: 100%; height: 100%; display: block; touch-action: none; }
+canvas#overlay { position: fixed; inset: 0; width: 100%; height: 100%; pointer-events: none; }
+svg { display: block; }
+:where(#hud, #auth) svg { width: 20px; height: 20px; flex-shrink: 0; }
+.title svg { width: 20px; height: 20px; }
+.hidden { display: none !important; }
+button { font: inherit; color: inherit; cursor: pointer; }
+input, select { font: inherit; }
+
+/* -------- экран входа -------- */
+.screen { position: fixed; inset: 0; display: flex; align-items: center; justify-content: center; z-index: 50;
+  background: radial-gradient(ellipse at 30% 20%, rgba(255, 240, 210, 0.55), transparent 60%), linear-gradient(180deg, #7fb8e6 0%, #cfe3d0 55%, #8cc657 56%, #5f9a3e 100%); }
+.auth-card { width: min(420px, 92vw); background: var(--panel); backdrop-filter: blur(8px); border: 1px solid var(--line); border-radius: 18px; padding: 26px; box-shadow: 0 20px 60px rgba(0, 0, 0, 0.35); }
+.logo { display: flex; gap: 14px; align-items: center; margin-bottom: 18px; }
+.logo h1 { margin: 0; font-size: 26px; letter-spacing: 0.5px; }
+.logo p { margin: 2px 0 0; color: var(--mute); font-size: 13px; }
+.tabs { display: flex; gap: 6px; margin-bottom: 14px; background: rgba(0, 0, 0, 0.25); padding: 4px; border-radius: 10px; }
+.tabs button { flex: 1; background: none; border: 0; padding: 8px; border-radius: 8px; color: var(--mute); }
+.tabs button.on { background: var(--panel2); color: var(--text); }
+label { display: block; font-size: 13px; color: var(--mute); margin-bottom: 10px; }
+label input { display: block; width: 100%; margin-top: 4px; padding: 10px 12px; border-radius: 9px; border: 1px solid var(--line); background: rgba(0, 0, 0, 0.3); color: var(--text); outline: none; }
+label input:focus { border-color: var(--accent); }
+.color-row { display: flex; align-items: center; justify-content: space-between; margin: 4px 0 14px; font-size: 13px; color: var(--mute); }
+.color-row > div { display: flex; gap: 6px; }
+.swatch { width: 24px; height: 24px; border-radius: 50%; border: 2px solid rgba(255, 255, 255, 0.25); cursor: pointer; }
+.swatch.on { border-color: #fff; box-shadow: 0 0 0 2px rgba(255, 255, 255, 0.35); transform: scale(1.1); }
+.btn { display: inline-flex; align-items: center; justify-content: center; gap: 6px; border: 1px solid var(--line); background: var(--panel2); padding: 8px 12px; border-radius: 9px; transition: background .12s, transform .06s; white-space: nowrap; }
+.btn:hover { background: rgba(70, 82, 102, 0.95); }
+.btn:active { transform: translateY(1px); }
+.btn.primary { background: linear-gradient(180deg, #4f9be0, #3a7cc0); border-color: #6bb2f0; }
+.btn.primary:hover { background: linear-gradient(180deg, #5aa7ec, #4285cb); }
+.btn.danger { background: linear-gradient(180deg, #c9534a, #a8413a); border-color: #e0706a; }
+.btn.good { background: linear-gradient(180deg, #4fa65a, #3c8a47); border-color: #6cc277; }
+.btn.on { background: linear-gradient(180deg, #d9a42c, #b8861b); border-color: #f2c24a; color: #1c1810; }
+.btn[disabled] { opacity: 0.45; cursor: not-allowed; }
+.btn.wide { width: 100%; padding: 11px; }
+.btn svg { width: 18px; height: 18px; }
+.btn.google { background: #fff; color: #333; border-color: #ddd; }
+.btn.google svg { width: 18px; height: 18px; }
+.or { text-align: center; margin: 14px 0; color: var(--mute); font-size: 12px; position: relative; }
+.or::before { content: ''; position: absolute; left: 0; right: 0; top: 50%; border-top: 1px solid var(--line); }
+.or span { position: relative; background: #252c38; padding: 0 10px; }
+.err { color: var(--bad); font-size: 13px; min-height: 18px; margin-top: 10px; }
+.hint { color: var(--mute); font-size: 12px; }
+.spinner { width: 54px; height: 54px; border-radius: 50%; border: 5px solid rgba(255, 255, 255, 0.3); border-top-color: #fff; animation: spin 1s linear infinite; }
+#loading { flex-direction: column; gap: 14px; font-size: 15px; text-shadow: 0 1px 3px rgba(0, 0, 0, 0.4); }
+@keyframes spin { to { transform: rotate(360deg); } }
+
+/* -------- HUD: ресурсы -------- */
+#hud { position: fixed; inset: 0; pointer-events: none; z-index: 10; }
+#hud > * { pointer-events: auto; }
+#resBar { position: absolute; top: 12px; left: 12px; display: flex; gap: 6px; flex-wrap: wrap; max-width: calc(100vw - 360px); }
+.res { display: flex; align-items: center; gap: 6px; background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 5px 10px 5px 6px; min-width: 76px; box-shadow: 0 4px 14px rgba(0, 0, 0, 0.18); cursor: pointer; }
+.res .ri { width: 26px; height: 26px; border-radius: 7px; background: rgba(0, 0, 0, 0.25); display: flex; align-items: center; justify-content: center; }
+.res .ri svg { width: 20px; height: 20px; }
+.res b { font-size: 15px; font-variant-numeric: tabular-nums; }
+.res.flash b { color: var(--gold); }
+.capbar { width: 70px; height: 7px; border-radius: 4px; background: rgba(0, 0, 0, 0.35); overflow: hidden; }
+.capbar i { display: block; height: 100%; background: linear-gradient(90deg, #6fd36f, #f2c24a); }
+.capbar.full i { background: var(--bad); }
+
+/* -------- HUD: кнопки справа -------- */
+#topRight { position: absolute; top: 12px; right: 12px; display: flex; gap: 6px; }
+.tbtn { display: flex; align-items: center; gap: 6px; height: 40px; min-width: 40px; padding: 0 10px; background: var(--panel); border: 1px solid var(--line); border-radius: 10px; box-shadow: 0 4px 14px rgba(0, 0, 0, 0.18); }
+.tbtn:hover { background: var(--panel2); }
+.tbtn .ico svg { width: 22px; height: 22px; }
+.tbtn b { font-size: 14px; }
+.tbtn .lbl { font-size: 13px; }
+
+/* -------- уведомления -------- */
+#toasts { position: absolute; top: 64px; left: 50%; transform: translateX(-50%); display: flex; flex-direction: column; align-items: center; gap: 6px; pointer-events: none !important; }
+.toast { background: var(--panel); border: 1px solid var(--line); border-left: 4px solid var(--accent); padding: 8px 14px; border-radius: 9px; font-size: 14px; max-width: 520px; box-shadow: 0 6px 18px rgba(0, 0, 0, 0.25); animation: tin .25s ease-out; }
+.toast.good { border-left-color: var(--good); }
+.toast.bad { border-left-color: var(--bad); }
+.toast.warn { border-left-color: var(--warn); }
+.toast.out { opacity: 0; transition: opacity .4s; }
+@keyframes tin { from { transform: translateY(-8px); opacity: 0; } }
+.snapBtn { margin-top: 6px; font: inherit; font-size: 12px; padding: 4px 9px; border-radius: 7px; border: 1px solid #6a5a32; background: #2a2a2a; color: #cfcfcf; cursor: pointer; }
+.snapBtn.on { background: #3d3418; color: var(--gold); border-color: var(--gold); }
+#modeHint { position: absolute; top: 64px; right: 12px; background: var(--panel); border: 1px solid var(--gold); color: var(--gold); padding: 8px 12px; border-radius: 9px; font-size: 13px; max-width: 340px; }
+#basePick { position: absolute; top: 70px; left: 50%; transform: translateX(-50%); text-align: center; background: var(--panel); border: 1px solid var(--line); border-radius: 14px; padding: 12px 22px; pointer-events: none !important; }
+#basePick h2 { margin: 0 0 4px; font-size: 20px; color: var(--gold); }
+#basePick p { margin: 0; font-size: 13px; color: var(--mute); }
+
+/* -------- нижняя панель -------- */
+#panel { position: absolute; bottom: 10px; left: 50%; transform: translateX(-50%); width: min(980px, 96vw); background: var(--panel); border: 1px solid var(--line); border-radius: 14px; box-shadow: 0 10px 30px rgba(0, 0, 0, 0.3); backdrop-filter: blur(6px); }
+#ptabs { display: flex; gap: 4px; padding: 6px 6px 0; border-bottom: 1px solid var(--line); }
+#ptabs button { display: flex; align-items: center; gap: 6px; background: none; border: 0; padding: 7px 12px; border-radius: 9px 9px 0 0; color: var(--mute); font-size: 13px; }
+#ptabs button .ico svg { width: 18px; height: 18px; }
+#ptabs button.on { background: var(--panel2); color: var(--text); }
+#pbody { padding: 10px; height: 168px; overflow-y: auto; }
+.row { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+.col { display: flex; flex-direction: column; gap: 6px; }
+.split { display: flex; gap: 12px; height: 100%; }
+.split > .l { flex: 1.25; min-width: 0; overflow-y: auto; }
+.split > .r { flex: 1; min-width: 0; border-left: 1px solid var(--line); padding-left: 12px; overflow-y: auto; }
+.empty { color: var(--mute); font-size: 13px; padding: 10px 2px; line-height: 1.5; }
+.kbd { display: inline-block; padding: 0 5px; border: 1px solid var(--line); border-radius: 4px; background: rgba(0, 0, 0, 0.3); font-size: 11px; }
+.title { font-weight: 600; font-size: 14px; margin-bottom: 6px; display: flex; align-items: center; gap: 8px; }
+.sub { color: var(--mute); font-size: 12px; }
+.ucards { display: flex; flex-wrap: wrap; gap: 5px; }
+.ucard { width: 46px; height: 52px; border-radius: 8px; background: rgba(0, 0, 0, 0.28); border: 1px solid var(--line); display: flex; flex-direction: column; align-items: center; justify-content: flex-end; padding: 3px; position: relative; cursor: pointer; }
+.ucard svg { width: 24px; height: 24px; position: absolute; top: 4px; }
+.ucard .hp { width: 100%; height: 4px; border-radius: 2px; background: rgba(0, 0, 0, 0.5); overflow: hidden; }
+.ucard .hp i { display: block; height: 100%; background: var(--good); }
+.ucard .nm { font-size: 9px; color: var(--mute); max-width: 100%; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; margin-bottom: 2px; }
+.ucard.sp { border-color: var(--gold); }
+.cmds { display: flex; flex-wrap: wrap; gap: 5px; }
+.cmds .btn { padding: 6px 9px; font-size: 12px; }
+.grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(112px, 1fr)); gap: 6px; }
+.tile { background: rgba(0, 0, 0, 0.25); border: 1px solid var(--line); border-radius: 9px; padding: 6px; display: flex; flex-direction: column; align-items: center; gap: 3px; cursor: pointer; position: relative; text-align: center; }
+.tile:hover { background: rgba(255, 255, 255, 0.07); }
+.tile.sel { border-color: var(--gold); background: rgba(242, 194, 74, 0.12); }
+.tile.locked { opacity: 0.45; }
+.tile > svg, .tile .ti svg { width: 30px; height: 30px; }
+.tile .tn { font-size: 11px; line-height: 1.15; }
+.tile .lock { position: absolute; top: 4px; right: 5px; font-size: 10px; color: var(--warn); display: flex; align-items: center; gap: 2px; }
+.tile .cnt { position: absolute; top: 3px; left: 6px; font-size: 11px; color: var(--gold); font-weight: 700; }
+.cost { display: inline-flex; gap: 6px; flex-wrap: wrap; justify-content: center; }
+.cost-item { display: inline-flex; align-items: center; gap: 2px; font-size: 12px; }
+.cost-item svg { width: 14px !important; height: 14px !important; }
+.cost-item.lack b { color: var(--bad); }
+.bar { height: 8px; background: rgba(0, 0, 0, 0.35); border-radius: 4px; overflow: hidden; }
+.bar i { display: block; height: 100%; background: linear-gradient(90deg, #4fa65a, #6fd36f); }
+.bar.gold i { background: linear-gradient(90deg, #c99a2e, #f2c24a); }
+.bar.blue i { background: linear-gradient(90deg, #3a7cc0, #6fb5f0); }
+.stat { display: flex; justify-content: space-between; font-size: 12px; color: var(--mute); padding: 2px 0; }
+.stat b { color: var(--text); font-weight: 600; }
+.chip { display: inline-flex; align-items: center; gap: 4px; padding: 3px 7px; border-radius: 6px; background: rgba(0, 0, 0, 0.28); font-size: 12px; }
+.chip svg { width: 16px; height: 16px; }
+.qty { display: inline-flex; border: 1px solid var(--line); border-radius: 8px; overflow: hidden; }
+.qty button { background: rgba(0, 0, 0, 0.25); border: 0; padding: 4px 9px; font-size: 12px; color: var(--mute); }
+.qty button.on { background: var(--panel2); color: var(--gold); }
+.slot { display: flex; align-items: center; gap: 6px; padding: 4px 6px; border-radius: 8px; background: rgba(0, 0, 0, 0.25); font-size: 12px; }
+.slot svg { width: 20px; height: 20px; }
+
+/* -------- модальные окна -------- */
+#modal { position: absolute; inset: 0; background: rgba(10, 14, 20, 0.45); display: flex; align-items: center; justify-content: center; z-index: 30; }
+.mcard { width: min(640px, 94vw); max-height: 84vh; display: flex; flex-direction: column; background: var(--panel); border: 1px solid var(--line); border-radius: 16px; box-shadow: 0 20px 60px rgba(0, 0, 0, 0.4); backdrop-filter: blur(8px); }
+.mhead { display: flex; align-items: center; justify-content: space-between; padding: 12px 16px; border-bottom: 1px solid var(--line); }
+.mhead h3 { margin: 0; font-size: 17px; display: flex; align-items: center; gap: 8px; }
+.mhead h3 svg { width: 22px; height: 22px; }
+.x { background: none; border: 0; width: 30px; height: 30px; border-radius: 8px; display: flex; align-items: center; justify-content: center; }
+.x:hover { background: rgba(255, 255, 255, 0.1); }
+.x svg { width: 18px; height: 18px; }
+#mBody { padding: 14px 16px; overflow-y: auto; }
+.list { display: flex; flex-direction: column; gap: 6px; }
+.li { display: flex; align-items: center; gap: 10px; padding: 8px 10px; border-radius: 10px; background: rgba(0, 0, 0, 0.22); border: 1px solid var(--line); }
+.li .grow { flex: 1; min-width: 0; }
+.li input[type=text], .li select, .fld { padding: 6px 8px; border-radius: 7px; border: 1px solid var(--line); background: rgba(0, 0, 0, 0.3); color: var(--text); outline: none; }
+/* ---- единые чекбоксы в стиле игры (вместо системных бело-серых) ---- */
+input[type="checkbox"] {
+  -webkit-appearance: none; appearance: none; flex: none;
+  width: 18px; height: 18px; margin: 0; padding: 0;
+  border-radius: 6px; border: 1.5px solid rgba(255, 255, 255, 0.24);
+  background: linear-gradient(180deg, rgba(16, 22, 32, 0.9), rgba(10, 14, 22, 0.96));
+  box-shadow: inset 0 1px 2px rgba(0, 0, 0, 0.55);
+  display: inline-grid; place-items: center; cursor: pointer;
+  transition: border-color .14s, background .14s, box-shadow .14s, transform .08s;
+}
+input[type="checkbox"]:hover:not(:disabled) { border-color: rgba(245, 198, 84, 0.72); }
+input[type="checkbox"]:checked {
+  border-color: #ffe08a;
+  background: linear-gradient(180deg, #f8d26a, #d89a22);
+  box-shadow: 0 0 10px rgba(245, 198, 84, 0.38), inset 0 1px 0 rgba(255, 255, 255, 0.45);
+}
+input[type="checkbox"]:checked::after {
+  content: ''; width: 5px; height: 9px;
+  border-right: 2.3px solid #1e1608; border-bottom: 2.3px solid #1e1608;
+  transform: rotate(40deg) translate(-0.5px, -1px);
+}
+input[type="checkbox"]:disabled { opacity: 0.42; cursor: not-allowed; }
+.li input[type=checkbox] { width: 18px; height: 18px; }
+.dot { width: 12px; height: 12px; border-radius: 50%; flex: 0 0 12px; }
+.on-dot { width: 8px; height: 8px; border-radius: 50%; background: var(--good); }
+.off-dot { width: 8px; height: 8px; border-radius: 50%; background: #777; }
+.ach { display: flex; gap: 12px; align-items: center; padding: 10px; border-radius: 12px; background: rgba(0, 0, 0, 0.22); border: 1px solid var(--line); }
+.ach .ai { width: 54px; height: 54px; flex: 0 0 54px; border-radius: 12px; background: rgba(0, 0, 0, 0.3); display: flex; align-items: center; justify-content: center; filter: grayscale(0.9) brightness(0.7); }
+.ach.done .ai { filter: none; background: rgba(242, 194, 74, 0.15); box-shadow: 0 0 0 2px var(--gold) inset; }
+.ach .ai svg { width: 40px; height: 40px; }
+.ach .grow { flex: 1; }
+.ach h4 { margin: 0 0 2px; font-size: 14px; }
+.ach p { margin: 0 0 6px; font-size: 12px; color: var(--mute); }
+.slider { display: flex; align-items: center; gap: 10px; margin: 10px 0; }
+.slider svg { width: 22px; height: 22px; }
+.slider input { flex: 1; accent-color: var(--gold); }
+.slider span { width: 120px; font-size: 13px; }
+.offer { display: flex; align-items: center; gap: 8px; }
+.offer .arrow { color: var(--mute); }
+.resPick { display: flex; gap: 4px; }
+.resPick button { width: 34px; height: 34px; border-radius: 8px; border: 1px solid var(--line); background: rgba(0, 0, 0, 0.25); display: flex; align-items: center; justify-content: center; }
+.resPick button.on { border-color: var(--gold); background: rgba(242, 194, 74, 0.15); }
+.resPick svg { width: 22px; height: 22px; }
+
+/* -------- подсказки и всплывашки -------- */
+#tooltip { position: absolute; max-width: 320px; background: rgba(20, 24, 32, 0.95); border: 1px solid var(--line); border-radius: 10px; padding: 10px 12px; font-size: 13px; line-height: 1.45; z-index: 40; pointer-events: none !important; box-shadow: 0 8px 22px rgba(0, 0, 0, 0.35); }
+#tooltip h4 { margin: 0 0 6px; display: flex; align-items: center; gap: 6px; font-size: 14px; }
+#tooltip h4 svg { width: 20px; height: 20px; }
+#tooltip p { margin: 0 0 5px; }
+#tooltip .k { color: var(--gold); }
+#achPop { position: absolute; top: 90px; left: 50%; transform: translateX(-50%); display: flex; align-items: center; gap: 14px; background: linear-gradient(180deg, rgba(60, 48, 20, 0.95), rgba(36, 30, 16, 0.95)); border: 2px solid var(--gold); border-radius: 16px; padding: 12px 20px; box-shadow: 0 10px 40px rgba(242, 194, 74, 0.35); animation: pop .5s cubic-bezier(.2, 1.6, .4, 1); z-index: 35; }
+#achPop svg { width: 56px; height: 56px; }
+#achPop h4 { margin: 0; color: var(--gold); font-size: 13px; text-transform: uppercase; letter-spacing: 1px; }
+#achPop p { margin: 2px 0 0; font-size: 18px; font-weight: 700; }
+@keyframes pop { from { transform: translateX(-50%) scale(0.6); opacity: 0; } }
+#selbox { position: fixed; border: 1.5px solid #9fe39f; background: rgba(120, 220, 120, 0.12); pointer-events: none; display: none; z-index: 5; will-change: left, top, width, height; }
+#selbox.enemy { border-color: #ff8a80; background: rgba(255, 100, 90, 0.12); }
+
+@media (max-width: 760px) {
+  #pbody { height: 140px; }
+  .res { min-width: 0; padding: 4px 7px 4px 4px; }
+  .res b { font-size: 13px; }
+  .tbtn .lbl { display: none; }
+}
+
+/* -------- карточка «что это» -------- */
+#inspect { position: absolute; top: 62px; left: 12px; width: 300px; background: var(--panel); backdrop-filter: blur(8px); border: 1px solid var(--line); border-radius: var(--r); padding: 10px 12px 12px; box-shadow: 0 8px 26px rgba(0, 0, 0, 0.3); font-size: 13px; animation: inspIn .14s ease-out; }
+@keyframes inspIn { from { opacity: 0; transform: translateY(-6px); } to { opacity: 1; transform: none; } }
+#inspect .ihead { display: flex; align-items: center; gap: 10px; margin-bottom: 8px; }
+#inspect .iico { width: 40px; height: 40px; flex: none; display: grid; place-items: center; background: rgba(0, 0, 0, 0.28); border-radius: 10px; }
+#inspect .iico svg { width: 30px; height: 30px; }
+#inspect .ihead .col { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 1px; }
+#inspect .ihead b { font-size: 15px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+#inspect .ihead .sub { display: flex; align-items: center; gap: 5px; }
+#inspect .x { background: none; border: 0; color: var(--mute); padding: 4px; border-radius: 6px; cursor: pointer; align-self: flex-start; }
+#inspect .x:hover { color: var(--text); background: rgba(255, 255, 255, 0.08); }
+#inspect .x svg { width: 16px; height: 16px; }
+#inspect .bar { margin: 2px 0 6px; }
+#inspect .cmds { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 10px; }
+#inspect .cmds .btn svg { width: 18px; height: 18px; }
+#inspect .row.wrap { flex-wrap: wrap; }
+#inspect .chip svg { width: 18px; height: 18px; }
+#inspect .dot { display: inline-block; width: 9px; height: 9px; border-radius: 50%; }
+
+/* ---- скрываемая нижняя панель ---- */
+#pToggle { margin-left: auto; display: flex; align-items: center; gap: 6px; background: none; border: 0; padding: 6px 10px; border-radius: 9px 9px 0 0; color: var(--mute); font-size: 12px; }
+#pToggle:hover { color: var(--text); background: rgba(255, 255, 255, 0.06); }
+#pToggle svg { transition: transform .18s; }
+#panel.collapsed #pbody { display: none; }
+#panel.collapsed #ptabs { border-bottom: 0; padding-bottom: 6px; }
+#panel.collapsed #ptabs button { border-radius: 9px; }
+#panel.collapsed #ptabs button.on { background: none; color: var(--mute); }
+#panel.collapsed #pToggle svg { transform: rotate(180deg); }
+
+/* ---- полосы прокрутки в стиле игры (вместо системных серых) ---- */
+::-webkit-scrollbar { width: 10px; height: 10px; }
+::-webkit-scrollbar-track { background: rgba(0, 0, 0, 0.22); border-radius: 8px; margin: 4px; }
+::-webkit-scrollbar-thumb { background: linear-gradient(180deg, rgba(110, 180, 240, 0.85), rgba(62, 124, 196, 0.85)); border-radius: 8px; border: 2px solid rgba(30, 36, 46, 0.95); }
+::-webkit-scrollbar-thumb:hover { background: linear-gradient(180deg, #f6d27a, #d9a73a); }
+::-webkit-scrollbar-thumb:active { background: #f2c24a; }
+::-webkit-scrollbar-corner, ::-webkit-scrollbar-button { background: transparent; display: none; }
+@supports not selector(::-webkit-scrollbar) {
+  * { scrollbar-width: thin; scrollbar-color: rgba(98, 160, 225, 0.9) rgba(0, 0, 0, 0.25); }
+}
+
+/* ---- восстановление аккаунта ---- */
+.restore-row { margin-top: 12px; text-align: center; }
+.linkbtn { background: none; border: 0; color: var(--accent); font-size: 12.5px; text-decoration: underline; cursor: pointer; padding: 2px; }
+.linkbtn:hover { color: var(--gold); }
+#authInfo { margin-top: 8px; color: var(--gold); font-size: 13px; line-height: 1.45; }
+
+/* -------- вкладка «Валюты» -------- */
+.resAll { min-width: 0; }
+.resAll b { font-size: 13px; color: var(--mute); }
+.resAll .resMore { font-size: 12px; color: var(--gold); font-variant-numeric: tabular-nums; }
+.resAll .resMore:empty { display: none; }
+.curGrid { display: grid; grid-template-columns: repeat(auto-fill, minmax(132px, 1fr)); gap: 6px; }
+.curCard { display: flex; align-items: center; gap: 8px; padding: 6px 8px; border-radius: 9px; background: rgba(0, 0, 0, 0.22); border: 1px solid var(--line); cursor: pointer; }
+.curCard:hover { background: rgba(255, 255, 255, 0.06); }
+.curCard.zero { opacity: 0.55; }
+.curCard .ri { width: 30px; height: 30px; flex: none; border-radius: 8px; background: rgba(0, 0, 0, 0.25); display: flex; align-items: center; justify-content: center; }
+.curCard .ri svg { width: 22px; height: 22px; }
+.curCard .cc { display: flex; flex-direction: column; min-width: 0; line-height: 1.15; }
+.curCard .cn { font-size: 11px; color: var(--mute); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.curCard b { font-size: 15px; font-variant-numeric: tabular-nums; }
+.curCard .sub { font-size: 10px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.whRow { padding: 6px 8px; border-radius: 9px; background: rgba(0, 0, 0, 0.2); border: 1px solid var(--line); }
+.whRow .grow { flex: 1; }
+.whRow .btn { padding: 3px 6px; }
+.whRow > .row > svg.ico { width: 18px; height: 18px; }
+
+/* =====================================================================
+   Телефоны и планшеты: сенсорное управление и адаптивная раскладка
+   ===================================================================== */
+#touchBar { display: none; }
+html.touch, html.touch body { -webkit-tap-highlight-color: transparent; -webkit-touch-callout: none; overscroll-behavior: none; }
+html.touch #hud, html.touch #touchBar { touch-action: manipulation; }
+/* размытие подложки — дорогое на мобильных GPU: заменяем более плотным фоном */
+html.touch #panel, html.touch .mcard, html.touch #inspect, html.touch .auth-card { backdrop-filter: none; -webkit-backdrop-filter: none; }
+html.touch { --panel: rgba(30, 36, 46, 0.9); }
+/* крупнее цели касания */
+html.touch .btn { min-height: 40px; }
+html.touch .cmds .btn { min-height: 38px; padding: 7px 11px; font-size: 13px; }
+html.touch #ptabs button { padding: 10px 12px; }
+html.touch .qty button { padding: 8px 12px; }
+html.touch .x { width: 40px; height: 40px; }
+html.touch .tile { min-height: 76px; }
+html.touch .ucard { width: 52px; height: 58px; }
+html.touch #tooltip { max-width: min(320px, 86vw); }
+
+/* панель жестов справа */
+html.touch #touchBar { position: fixed; z-index: 12; right: calc(6px + env(safe-area-inset-right)); top: calc(76px + env(safe-area-inset-top)); display: flex; flex-direction: column; gap: 6px; pointer-events: auto; }
+#touchBar > div { display: none; flex-direction: column; gap: 6px; }
+#touchBar[data-st="normal"] .tbN, #touchBar:not([data-st]) .tbN { display: flex; }
+#touchBar[data-st="place"] .tbP { display: flex; }
+#touchBar[data-st="mode"] .tbM { display: flex; }
+#touchBar.isBase [data-tb="cancel"] { display: none; }
+#touchBar button { width: 54px; min-height: 54px; padding: 6px 2px 4px; border-radius: 14px; border: 1px solid var(--line); background: var(--panel); color: var(--text); display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; box-shadow: 0 4px 14px rgba(0, 0, 0, 0.25); }
+#touchBar button svg { width: 24px; height: 24px; }
+#touchBar button span { font-size: 9.5px; line-height: 1.05; color: var(--mute); max-width: 52px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+#touchBar button:active { transform: scale(0.94); }
+#touchBar button.on { background: linear-gradient(180deg, #d9a42c, #b8861b); border-color: #f2c24a; }
+#touchBar button.on span { color: #1c1810; }
+#touchBar button.ok { background: linear-gradient(180deg, #4fa65a, #3c8a47); border-color: #6cc277; min-height: 64px; }
+#touchBar button.ok span, #touchBar button.bad span { color: var(--text); }
+#touchBar button.ok.dis { filter: grayscale(0.8); opacity: 0.6; }
+#touchBar button.bad { background: linear-gradient(180deg, #c9534a, #a8413a); border-color: #e0706a; }
+html.touch #modeHint { right: calc(70px + env(safe-area-inset-right)); max-width: min(340px, calc(100vw - 90px)); }
+
+/* отступы под вырезы экрана */
+#resBar { top: calc(12px + env(safe-area-inset-top)); left: calc(12px + env(safe-area-inset-left)); }
+#topRight { top: calc(12px + env(safe-area-inset-top)); right: calc(12px + env(safe-area-inset-right)); }
+#panel { bottom: calc(10px + env(safe-area-inset-bottom)); }
+
+/* ---- телефоны (портрет) ---- */
+@media (max-width: 760px) {
+  #topRight { top: calc(8px + env(safe-area-inset-top)); right: calc(8px + env(safe-area-inset-right)); gap: 4px; }
+  .tbtn { height: 38px; min-width: 38px; padding: 0 8px; }
+  #resBar { top: calc(52px + env(safe-area-inset-top)); left: calc(8px + env(safe-area-inset-left)); right: calc(8px + env(safe-area-inset-right)); max-width: none; flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; gap: 4px; padding-bottom: 2px; }
+  #resBar::-webkit-scrollbar { display: none; }
+  .res { flex: none; gap: 4px; padding: 3px 7px 3px 3px; border-radius: 9px; }
+  .res .ri { width: 22px; height: 22px; }
+  .res .ri svg { width: 17px; height: 17px; }
+  .capbar { width: 42px; }
+  #toasts { top: calc(98px + env(safe-area-inset-top)); width: calc(100vw - 90px); }
+  .toast { font-size: 13px; max-width: 100%; }
+  #modeHint { top: calc(96px + env(safe-area-inset-top)); left: 8px; font-size: 12.5px; }
+  html.touch #touchBar { top: calc(100px + env(safe-area-inset-top)); }
+  #touchBar button { width: 50px; min-height: 50px; }
+  #panel { left: 0; right: 0; bottom: 0; width: 100%; transform: none; border-radius: 14px 14px 0 0; border-bottom: 0; padding-bottom: env(safe-area-inset-bottom); }
+  #ptabs { overflow-x: auto; scrollbar-width: none; flex-wrap: nowrap; }
+  #ptabs::-webkit-scrollbar { display: none; }
+  #ptabs button { flex: none; white-space: nowrap; font-size: 12.5px; }
+  #pToggle { position: sticky; right: 0; background: var(--panel) !important; }
+  #pbody { height: min(34vh, 250px); padding: 8px; }
+  .split { flex-direction: column; height: auto; gap: 8px; }
+  .split > .l, .split > .r { flex: none; overflow: visible; }
+  .split > .r { border-left: 0; padding-left: 0; border-top: 1px solid var(--line); padding-top: 8px; }
+  .grid { grid-template-columns: repeat(auto-fill, minmax(96px, 1fr)); }
+  .curGrid { grid-template-columns: repeat(auto-fill, minmax(118px, 1fr)); }
+  #inspect { top: calc(100px + env(safe-area-inset-top)); left: calc(8px + env(safe-area-inset-left)); width: min(320px, calc(100vw - 80px)); max-height: calc(100vh - 100px - min(34vh, 250px) - 70px); overflow-y: auto; }
+  #modal { align-items: stretch; }
+  .mcard { width: 100%; max-height: none; height: 100%; border-radius: 0; padding-top: env(safe-area-inset-top); padding-bottom: env(safe-area-inset-bottom); }
+  .slider span { width: 86px; }
+  .slider { flex-wrap: wrap; }
+  .slider .fld { flex: 1; min-width: 160px; }
+  #basePick { top: calc(100px + env(safe-area-inset-top)); width: calc(100vw - 90px); left: 8px; transform: none; padding: 10px 12px; }
+  #basePick h2 { font-size: 16px; }
+  #achPop { top: 110px; padding: 10px 14px; gap: 10px; max-width: 92vw; }
+  #achPop svg { width: 40px; height: 40px; }
+  #achPop p { font-size: 15px; }
+}
+
+/* ---- телефоны (альбомная ориентация) и низкие окна ---- */
+@media (max-height: 520px) and (orientation: landscape) {
+  #topRight { top: calc(6px + env(safe-area-inset-top)); gap: 4px; }
+  .tbtn { height: 36px; min-width: 36px; padding: 0 8px; }
+  .tbtn .lbl { display: none; }
+  #resBar { top: calc(6px + env(safe-area-inset-top)); left: calc(8px + env(safe-area-inset-left)); right: auto; max-width: calc(100vw - 260px - env(safe-area-inset-left) - env(safe-area-inset-right)); flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; gap: 4px; }
+  #resBar::-webkit-scrollbar { display: none; }
+  .res { flex: none; padding: 2px 6px 2px 2px; min-width: 0; }
+  .res .ri { width: 20px; height: 20px; }
+  .res b { font-size: 13px; }
+  html.touch #touchBar { top: calc(48px + env(safe-area-inset-top)); gap: 4px; }
+  #touchBar > div { gap: 4px; }
+  #touchBar button { width: 46px; min-height: 40px; padding: 4px 2px; }
+  #touchBar button span { display: none; }
+  #touchBar button.ok { min-height: 48px; }
+  #panel { left: calc(6px + env(safe-area-inset-left)); right: calc(62px + env(safe-area-inset-right)); width: auto; transform: none; bottom: 0; border-radius: 12px 12px 0 0; border-bottom: 0; }
+  #ptabs { overflow-x: auto; scrollbar-width: none; flex-wrap: nowrap; padding-top: 4px; }
+  #ptabs::-webkit-scrollbar { display: none; }
+  #ptabs button { flex: none; white-space: nowrap; padding: 6px 10px; font-size: 12px; }
+  #pToggle { position: sticky; right: 0; background: var(--panel) !important; }
+  #pbody { height: 38vh; padding: 6px 8px; }
+  #inspect { top: calc(46px + env(safe-area-inset-top)); width: 270px; max-height: calc(100vh - 46px - 38vh - 60px); overflow-y: auto; font-size: 12px; }
+  #toasts { top: 46px; }
+  #modeHint { top: 46px; }
+  #modal { align-items: stretch; }
+  .mcard { max-height: none; height: 100%; border-radius: 0; width: min(760px, 100vw); }
+  #basePick { top: 46px; padding: 6px 14px; }
+  #basePick h2 { font-size: 15px; }
+  #basePick p { font-size: 12px; }
+}
+
+/* ---- планшеты ---- */
+@media (min-width: 761px) and (max-width: 1180px) and (min-height: 521px) {
+  html.touch #resBar { max-width: calc(100vw - 330px); }
+  html.touch #panel { width: min(980px, calc(100vw - 150px)); left: calc(50% - 32px); }
+  html.touch #pbody { height: 200px; }
+}
+@media (max-height: 640px) {
+  #auth { align-items: flex-start; overflow-y: auto; padding: 12px 0; }
+  .auth-card { padding: 18px; }
+}
+html.touch #pToggle .kbd { display: none; }
+html.touch #pToggle { padding: 8px 14px; }
+html.touch #pToggle svg { width: 22px; height: 22px; }
+
+/* ---- координаты сверху */
+#coordBar { position: absolute; top: 54px; left: 50%; transform: translateX(-50%); padding: 3px 10px; border-radius: 8px; background: var(--panel); border: 1px solid var(--line); font-size: 12px; color: var(--text); pointer-events: none; white-space: nowrap; z-index: 5; font-variant-numeric: tabular-nums; }
+#coordBar b { color: var(--gold); font-weight: 600; }
+#coordBar .sub { font-size: 11px; }
+@media (max-width: 900px) { #coordBar { top: calc(92px + env(safe-area-inset-top)); font-size: 11px; } }
+
+/* ---- числовые поля: без системных стрелок, свои кнопки −/+ в стиле игры */
+input[type=number]::-webkit-inner-spin-button, input[type=number]::-webkit-outer-spin-button { -webkit-appearance: none; margin: 0; }
+input[type=number] { -moz-appearance: textfield; appearance: textfield; }
+.stepper { display: inline-flex; align-items: stretch; border: 1px solid var(--line); border-radius: 8px; overflow: hidden; background: rgba(0, 0, 0, 0.3); }
+.stepper .fld.num { width: 74px; border: 0; border-radius: 0; text-align: center; background: transparent; font-variant-numeric: tabular-nums; }
+.stepBtn { width: 26px; border: 0; background: var(--panel2); color: var(--gold); font-size: 16px; line-height: 1; cursor: pointer; padding: 0; }
+.stepBtn:hover { background: rgba(242, 194, 74, 0.18); }
+.stepBtn:active { background: rgba(242, 194, 74, 0.32); }
+html.touch .stepBtn { width: 36px; }
+
+/* ---- умный выбор юнитов, порядок, отряды */
+.urow { cursor: pointer; user-select: none; }
+.urow.pick { border-color: var(--accent); background: rgba(90, 167, 232, 0.18); }
+.urow.dragging { opacity: 0.6; outline: 1px dashed var(--gold); }
+.grip { display: inline-flex; color: var(--mute); cursor: grab; padding: 2px; touch-action: none; }
+.grip svg { width: 16px; height: 16px; }
+.grip:active { cursor: grabbing; }
+.icoBtn { padding: 6px 7px !important; }
+.icoBtn svg { width: 15px; height: 15px; }
+.sqChip { display: inline-flex; }
+.sqChip .btn.sq { padding: 4px 9px; font-size: 12px; border-top-right-radius: 0; border-bottom-right-radius: 0; }
+.sqChip .btn.sq:only-child { border-radius: 9px; }
+.sqChip .sqDel { padding: 4px 6px; border-top-left-radius: 0; border-bottom-left-radius: 0; border-left: 0; }
+.sqChip .sqDel svg { width: 12px; height: 12px; }
+.li.on { border-color: var(--gold); }
+/* табличка вайпа, фильтры юнитов, карточки отряда */
+#wipeSign { position: absolute; top: 84px; left: 50%; transform: translateX(-50%); padding: 3px 11px; border-radius: 8px; background: rgba(40,22,18,.86); border: 1px solid #b0503a; color: #ffd9c9; font-size: 12px; white-space: nowrap; z-index: 5; font-variant-numeric: tabular-nums; pointer-events: auto; cursor: default; }
+#wipeSign b { color: #ffb08f; font-weight: 700; }
+#wipeSign .wl { opacity: .8; margin-right: 3px; }
+#wipeSign.hidden { display: none; }
+#monSign { position: absolute; top: 110px; left: 50%; transform: translateX(-50%); padding: 3px 11px; border-radius: 10px; background: rgba(34,30,14,.86); border: 1px solid #b8962e; color: #f4e7bf; font-size: 12px; white-space: nowrap; z-index: 5; pointer-events: auto; cursor: pointer; font-variant-numeric: tabular-nums; }
+#monSign .wl { color: #ffd36a; font-weight: 700; margin-right: 3px; }
+#monSign b.ok { color: #8dff8d; } #monSign b.bad { color: #ff8a7a; } #monSign .sep { opacity: .4; margin: 0 4px; }
+#monSign.hidden { display: none; }
+.ufilter { display: flex; flex-direction: column; gap: 4px; margin: 2px 0 8px; padding: 6px; border: 1px solid var(--line); border-radius: 8px; }
+.ufilter .qty button { padding: 3px 8px; }
+.ucard.focus { outline: 2px solid var(--gold); }
+.ucard.pick { box-shadow: inset 0 0 0 2px #5fb3ff; background: rgba(95,179,255,.18); }
+.ufocus { position: relative; border: 1px solid var(--gold); border-radius: 8px; padding: 6px 8px; margin: 4px 0 6px; background: rgba(242,194,74,.06); }
+.ufocus .x { position: absolute; top: 4px; right: 4px; background: none; border: 0; color: inherit; cursor: pointer; width: 22px; height: 22px; padding: 0; }
+.ufocus .x svg { width: 14px; height: 14px; }
+.pickBar { gap: 6px; flex-wrap: wrap; margin: 4px 0; font-size: 12px; color: #9fd0ff; }
+.fbar > i { transition: width .12s linear; }
+@media (max-width: 900px) { #wipeSign { top: calc(122px + env(safe-area-inset-top)); font-size: 11px; } #monSign { top: calc(146px + env(safe-area-inset-top)); font-size: 11px; } }
+</style>
+<style>
+/* =====================================================================
+   «Камень Сердца — Ремастер»: та же раскладка, новый уровень отделки.
+   Шрифты Manrope (текст) и Unbounded (заголовки, числа), стекло
+   с тёплым золотым акцентом, мягкие тени и объёмные кнопки.
+   ===================================================================== */
+:root {
+  --panel: linear-gradient(180deg, rgba(34, 42, 56, 0.86), rgba(22, 28, 38, 0.9));
+  --panelSolid: rgba(26, 32, 44, 0.92);
+  --panel2: rgba(255, 255, 255, 0.075);
+  --line: rgba(255, 255, 255, 0.085);
+  --lineHi: rgba(255, 255, 255, 0.16);
+  --text: #f6f3ea;
+  --mute: #aeb4c0;
+  --gold: #f5c654;
+  --gold2: #e0a52e;
+  --good: #72d872;
+  --bad: #ff6f61;
+  --warn: #ffb547;
+  --accent: #62b0f0;
+  --r: 14px;
+  --shadow: 0 10px 30px rgba(4, 8, 14, 0.38), 0 1px 0 rgba(255, 255, 255, 0.06) inset;
+  --fontUI: 'Manrope', 'Segoe UI', system-ui, sans-serif;
+  --fontHead: 'Unbounded', 'Manrope', 'Segoe UI', sans-serif;
+}
+html, body { font-family: var(--fontUI); letter-spacing: 0.1px; -webkit-font-smoothing: antialiased; }
+b, strong { font-weight: 700; }
+
+/* ---------- общие поверхности ---------- */
+.res, .tbtn, #panel, .mcard, #inspect, .toast, #modeHint, #basePick, #coordBar, .auth-card, #tooltip {
+  background: var(--panel); border: 1px solid var(--line); box-shadow: var(--shadow);
+  backdrop-filter: blur(4px); -webkit-backdrop-filter: blur(4px);
+}
+html.touch .res, html.touch .tbtn, html.touch #panel, html.touch .mcard, html.touch #inspect { backdrop-filter: none; background: var(--panelSolid); }
+
+/* ---------- ресурсы ---------- */
+#resBar { gap: 7px; }
+.res { border-radius: 12px; padding: 4px 12px 4px 4px; min-width: 82px; transition: transform .12s, border-color .12s; }
+.res:hover { transform: translateY(-1px); border-color: var(--lineHi); }
+.res .ri { width: 30px; height: 30px; border-radius: 9px; background: radial-gradient(circle at 35% 30%, rgba(255, 255, 255, 0.14), rgba(0, 0, 0, 0.22) 70%); box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.06); }
+.res .ri svg { width: 22px; height: 22px; filter: drop-shadow(0 1px 1px rgba(0, 0, 0, 0.4)); }
+.res b { font-family: var(--fontHead); font-weight: 600; font-size: 14px; letter-spacing: 0.3px; }
+.res.flash b { color: var(--gold); text-shadow: 0 0 10px rgba(245, 198, 84, 0.6); }
+.capbar { height: 6px; background: rgba(0, 0, 0, 0.4); box-shadow: inset 0 1px 2px rgba(0, 0, 0, 0.4); }
+.capbar i { background: linear-gradient(90deg, #5cc96a, #b9dc58, #f5c654); border-radius: 4px; }
+
+/* ---------- кнопки справа ---------- */
+#topRight { gap: 7px; }
+.tbtn { height: 42px; min-width: 42px; border-radius: 12px; padding: 0 11px; transition: transform .12s, border-color .12s, background .12s; }
+.tbtn:hover { transform: translateY(-1px); border-color: rgba(245, 198, 84, 0.45); }
+.tbtn .ico svg { width: 21px; height: 21px; }
+.tbtn b { font-family: var(--fontHead); font-size: 13px; font-weight: 600; color: var(--gold); }
+.tbtn .lbl { font-weight: 600; font-size: 13px; }
+
+/* ---------- нижняя панель ---------- */
+#panel { border-radius: 18px; width: min(1020px, 96vw); overflow: hidden; }
+#panel::before { content: ''; position: absolute; left: 0; right: 0; top: 0; height: 1px; background: linear-gradient(90deg, transparent, rgba(245, 198, 84, 0.55), transparent); pointer-events: none; }
+#ptabs { gap: 2px; padding: 7px 8px 0; border-bottom: 1px solid var(--line); background: rgba(0, 0, 0, 0.14); }
+#ptabs button { padding: 8px 14px 9px; border-radius: 11px 11px 0 0; font-weight: 600; font-size: 13px; position: relative; transition: color .12s, background .12s; }
+#ptabs button:hover { color: var(--text); background: rgba(255, 255, 255, 0.04); }
+#ptabs button.on { background: rgba(255, 255, 255, 0.07); color: #fff; }
+#ptabs button.on::after { content: ''; position: absolute; left: 12px; right: 12px; bottom: -1px; height: 2px; border-radius: 2px; background: linear-gradient(90deg, var(--gold2), var(--gold)); box-shadow: 0 0 10px rgba(245, 198, 84, 0.7); }
+#ptabs button.on .ico svg { filter: drop-shadow(0 0 6px rgba(245, 198, 84, 0.45)); }
+#pbody { padding: 12px 14px; height: 176px; }
+#panel.collapsed #ptabs button.on::after { display: none; }
+.title { font-family: var(--fontHead); font-weight: 600; font-size: 13px; letter-spacing: 0.3px; }
+.sub { color: var(--mute); }
+.empty { color: var(--mute); }
+
+/* ---------- кнопки ---------- */
+.btn { border-radius: 10px; padding: 8px 13px; font-weight: 600; font-size: 13px; background: linear-gradient(180deg, rgba(255, 255, 255, 0.1), rgba(255, 255, 255, 0.04)); border: 1px solid var(--lineHi); box-shadow: 0 2px 6px rgba(0, 0, 0, 0.22), inset 0 1px 0 rgba(255, 255, 255, 0.08); transition: transform .08s, filter .12s, background .12s; }
+.btn:hover { background: linear-gradient(180deg, rgba(255, 255, 255, 0.15), rgba(255, 255, 255, 0.07)); }
+.btn:active { transform: translateY(1px) scale(0.99); }
+.btn.primary { background: linear-gradient(180deg, #67b6f5, #3a82c9); border-color: #86c6f7; box-shadow: 0 4px 14px rgba(58, 130, 201, 0.4), inset 0 1px 0 rgba(255, 255, 255, 0.3); text-shadow: 0 1px 1px rgba(0, 0, 0, 0.25); }
+.btn.primary:hover { filter: brightness(1.08); background: linear-gradient(180deg, #67b6f5, #3a82c9); }
+.btn.good { background: linear-gradient(180deg, #62c06d, #3b8f48); border-color: #84d68d; box-shadow: 0 4px 12px rgba(59, 143, 72, 0.35), inset 0 1px 0 rgba(255, 255, 255, 0.25); }
+.btn.danger { background: linear-gradient(180deg, #e0675c, #b0433b); border-color: #f08a80; box-shadow: 0 4px 12px rgba(176, 67, 59, 0.35), inset 0 1px 0 rgba(255, 255, 255, 0.25); }
+.btn.on { background: linear-gradient(180deg, #f8d26a, #d89a22); border-color: #ffe08a; color: #23190a; box-shadow: 0 4px 14px rgba(216, 154, 34, 0.45), inset 0 1px 0 rgba(255, 255, 255, 0.45); }
+.btn[disabled] { filter: grayscale(0.6); }
+.cmds .btn { padding: 6px 10px; }
+
+/* ---------- плитки (стройка, крафт) ---------- */
+.grid { grid-template-columns: repeat(auto-fill, minmax(118px, 1fr)); gap: 8px; }
+.tile { border-radius: 13px; padding: 8px 6px 7px; gap: 4px; background: linear-gradient(180deg, rgba(255, 255, 255, 0.07), rgba(0, 0, 0, 0.18)); border: 1px solid var(--line); box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.05); transition: transform .12s, border-color .12s, box-shadow .12s; }
+.tile:hover { transform: translateY(-2px); border-color: var(--lineHi); box-shadow: 0 8px 18px rgba(0, 0, 0, 0.3), inset 0 1px 0 rgba(255, 255, 255, 0.08); background: linear-gradient(180deg, rgba(255, 255, 255, 0.1), rgba(0, 0, 0, 0.14)); }
+.tile.sel { border-color: var(--gold); background: linear-gradient(180deg, rgba(245, 198, 84, 0.2), rgba(245, 198, 84, 0.05)); box-shadow: 0 0 0 1px rgba(245, 198, 84, 0.35), 0 6px 18px rgba(245, 198, 84, 0.18); }
+.tile.locked { opacity: 0.5; filter: saturate(0.4); }
+.tile > svg, .tile .ti svg { width: 34px; height: 34px; filter: drop-shadow(0 2px 2px rgba(0, 0, 0, 0.35)); }
+.tile .thumb3d { width: 58px; height: 46px; object-fit: contain; filter: drop-shadow(0 3px 3px rgba(0, 0, 0, 0.35)); margin-top: -2px; }
+.tile .tn { font-size: 11.5px; font-weight: 600; }
+.tile .cnt { font-family: var(--fontHead); font-size: 10px; background: rgba(245, 198, 84, 0.16); padding: 1px 5px; border-radius: 6px; top: 4px; left: 5px; }
+.cost-item b { font-weight: 700; }
+
+/* ---------- карточки юнитов ---------- */
+.ucard { border-radius: 10px; background: linear-gradient(180deg, rgba(255, 255, 255, 0.07), rgba(0, 0, 0, 0.24)); }
+.ucard:hover { border-color: var(--lineHi); }
+.ucard .hp { height: 4px; }
+.ucard .hp i { background: linear-gradient(90deg, #4fb85c, #8ee07b); }
+
+/* ---------- полосы и чипы ---------- */
+.bar { height: 8px; border-radius: 6px; background: rgba(0, 0, 0, 0.4); box-shadow: inset 0 1px 2px rgba(0, 0, 0, 0.45); }
+.bar i { border-radius: 6px; background: linear-gradient(90deg, #4fb85c, #8ee07b); box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.3); }
+.bar.gold i { background: linear-gradient(90deg, #d39a26, #f8d26a); }
+.bar.blue i { background: linear-gradient(90deg, #3a82c9, #7cc4f8); }
+.chip, .slot { border-radius: 8px; background: rgba(0, 0, 0, 0.26); box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.05); }
+.qty { border-radius: 9px; border-color: var(--lineHi); }
+.qty button.on { background: rgba(245, 198, 84, 0.16); color: var(--gold); font-weight: 700; }
+.kbd { border-radius: 5px; font-family: var(--fontUI); font-weight: 700; box-shadow: 0 1px 0 rgba(255, 255, 255, 0.1); }
+
+/* ---------- модальные окна ---------- */
+#modal { background: radial-gradient(ellipse at center, rgba(10, 14, 22, 0.35), rgba(6, 9, 14, 0.62)); }
+.mcard { border-radius: 20px; animation: mIn .18s ease-out; }
+@keyframes mIn { from { opacity: 0; transform: translateY(8px) scale(0.985); } }
+.mhead { padding: 14px 18px; background: linear-gradient(180deg, rgba(255, 255, 255, 0.05), transparent); }
+.mhead h3 { font-family: var(--fontHead); font-weight: 600; font-size: 16px; letter-spacing: 0.3px; }
+.li, .ach { border-radius: 12px; background: linear-gradient(180deg, rgba(255, 255, 255, 0.05), rgba(0, 0, 0, 0.16)); }
+.ach h4 { font-weight: 700; }
+
+/* ---------- всплывающие ---------- */
+.toast { border-radius: 12px; border-left-width: 4px; font-weight: 500; }
+#modeHint { border-color: rgba(245, 198, 84, 0.65); border-radius: 12px; }
+#basePick h2 { font-family: var(--fontHead); font-weight: 600; }
+#coordBar { border-radius: 10px; }
+#coordBar b { font-weight: 800; }
+#tooltip { border-radius: 12px; }
+#tooltip h4 { font-family: var(--fontHead); font-weight: 600; font-size: 13px; }
+#inspect { border-radius: 16px; }
+#inspect .iico { border-radius: 12px; background: radial-gradient(circle at 35% 30%, rgba(255, 255, 255, 0.16), rgba(0, 0, 0, 0.26) 70%); }
+#inspect .iico img { width: 40px; height: 40px; object-fit: contain; }
+#inspect .ihead b { font-family: var(--fontHead); font-weight: 600; font-size: 14px; }
+#achPop h4 { font-family: var(--fontHead); }
+#wipeSign { border-radius: 10px; }
+#wipeSign b { font-weight: 800; }
+
+/* ---------- полосы прокрутки ---------- */
+::-webkit-scrollbar { width: 9px; height: 9px; }
+::-webkit-scrollbar-track { background: rgba(0, 0, 0, 0.18); }
+::-webkit-scrollbar-thumb { background: linear-gradient(180deg, rgba(245, 198, 84, 0.75), rgba(214, 150, 40, 0.75)); border: 2px solid rgba(24, 30, 40, 0.95); }
+
+/* ---------- экран входа ---------- */
+.screen { background:
+  radial-gradient(ellipse 80% 60% at 70% 10%, rgba(255, 226, 170, 0.55), transparent 60%),
+  radial-gradient(ellipse 60% 50% at 10% 90%, rgba(40, 90, 60, 0.6), transparent 70%),
+  linear-gradient(180deg, #5f9fd8 0%, #a9d0e8 42%, #d8e7cf 58%, #7fb553 59%, #4f8a35 78%, #2f5e26 100%); }
+.screen::before { content: ''; position: absolute; inset: 0; background:
+  radial-gradient(circle at 18% 64%, rgba(30, 60, 30, 0.55) 0 6%, transparent 6.5%),
+  radial-gradient(circle at 24% 62%, rgba(36, 72, 36, 0.55) 0 4.5%, transparent 5%),
+  radial-gradient(circle at 82% 66%, rgba(30, 60, 30, 0.5) 0 5%, transparent 5.5%),
+  radial-gradient(circle at 88% 63%, rgba(36, 72, 36, 0.5) 0 3.6%, transparent 4%);
+  pointer-events: none; }
+.auth-card { width: min(440px, 92vw); border-radius: 24px; padding: 30px 30px 24px; position: relative; }
+.auth-card::before { content: ''; position: absolute; inset: 0; border-radius: inherit; padding: 1px; background: linear-gradient(160deg, rgba(245, 198, 84, 0.6), transparent 40%, transparent 70%, rgba(98, 176, 240, 0.45)); -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0); -webkit-mask-composite: xor; mask-composite: exclude; pointer-events: none; }
+.logo { gap: 16px; margin-bottom: 22px; }
+.logo svg { filter: drop-shadow(0 6px 14px rgba(74, 144, 217, 0.55)); animation: float 4s ease-in-out infinite; }
+@keyframes float { 50% { transform: translateY(-4px); } }
+.logo h1 { font-family: var(--fontHead); font-weight: 700; font-size: 25px; letter-spacing: 0.4px; background: linear-gradient(180deg, #fff, #ffe7a8); -webkit-background-clip: text; background-clip: text; color: transparent; }
+.logo p { font-size: 12.5px; }
+.preview-tag { display: inline-block; margin-top: 6px; font-family: var(--fontHead); font-size: 9.5px; letter-spacing: 1.4px; text-transform: uppercase; color: #23190a; background: linear-gradient(180deg, #f8d26a, #d89a22); padding: 3px 8px; border-radius: 6px; }
+.tabs { border-radius: 12px; padding: 4px; background: rgba(0, 0, 0, 0.3); }
+.tabs button { border-radius: 9px; font-weight: 600; }
+.tabs button.on { background: linear-gradient(180deg, rgba(255, 255, 255, 0.14), rgba(255, 255, 255, 0.06)); box-shadow: 0 2px 8px rgba(0, 0, 0, 0.25); }
+label { font-weight: 600; font-size: 12.5px; }
+label input:not([type="checkbox"]) { border-radius: 11px; padding: 11px 13px; background: rgba(0, 0, 0, 0.32); border: 1px solid var(--lineHi); transition: border-color .12s, box-shadow .12s; }
+label input:not([type="checkbox"]):focus { border-color: var(--gold); box-shadow: 0 0 0 3px rgba(245, 198, 84, 0.18); }
+.or span { background: transparent; }
+.or span { padding: 0 10px; background: rgba(24, 30, 40, 1); border-radius: 6px; }
+.btn.wide { padding: 12px; font-size: 14px; }
+.spinner { border-color: rgba(255, 255, 255, 0.25); border-top-color: var(--gold); box-shadow: 0 0 30px rgba(245, 198, 84, 0.3); }
+#loading p { font-family: var(--fontHead); font-weight: 600; letter-spacing: 0.4px; }
+
+/* ---------- объёмные иконки (рендер 3D-моделей) ---------- */
+:where(#hud, #auth, body) img.ico3d { width: 22px; height: 22px; object-fit: contain; flex-shrink: 0; display: block; filter: drop-shadow(0 1px 1.5px rgba(0, 0, 0, 0.45)); -webkit-user-drag: none; }
+.res .ri img.ico3d { width: 27px; height: 27px; }
+.cost-item img.ico3d { width: 16px !important; height: 16px !important; }
+.chip img.ico3d { width: 19px; height: 19px; }
+.slot img.ico3d { width: 24px; height: 24px; }
+.title img.ico3d { width: 24px; height: 24px; }
+.tile > img.ico3d, .tile .ti img.ico3d { width: 54px; height: 54px; margin: -4px 0 -2px; filter: drop-shadow(0 4px 4px rgba(0, 0, 0, 0.45)); transition: transform .15s; }
+.tile:hover > img.ico3d { transform: scale(1.08) translateY(-1px); }
+.tile .lock img.ico3d { width: 14px; height: 14px; }
+#inspect .iico img.ico3d { width: 38px; height: 38px; }
+.curCard .ri img.ico3d { width: 28px; height: 28px; }
+.resPick img.ico3d { width: 26px; height: 26px; }
+#tooltip h4 img.ico3d { width: 26px; height: 26px; }
+.li > img.ico3d, .urow img.ico3d { width: 30px; height: 30px; }
+.ach .ai img.ico3d { width: 44px; height: 44px; }
+.btn img.ico3d { width: 20px; height: 20px; }
+</style>
+<style>
+/* «Новая игра»: часы суток, мини-карта, окно «Что нового» (в стиле ремастера) */
+#dayClock { position: absolute; top: 60px; left: 14px; display: flex; align-items: center; gap: 7px; padding: 5px 12px 5px 8px; border-radius: 11px; cursor: pointer; pointer-events: auto; z-index: 5;
+  background: var(--panel); border: 1px solid var(--line); box-shadow: var(--shadow); backdrop-filter: blur(12px); font-size: 13px; color: var(--text); transition: background .6s; }
+#dayClock b { font-family: var(--fontHead); font-weight: 600; font-size: 12.5px; letter-spacing: .3px; }
+#dayClock span { color: var(--mute); font-variant-numeric: tabular-nums; }
+#dayClock.night { background: linear-gradient(180deg, rgba(22, 30, 64, .92), rgba(12, 16, 38, .94)); border-color: rgba(150, 175, 255, .25); }
+#dayClock.night b { color: #cfdcff; }
+#dayClock svg { width: 18px; height: 18px; }
+#minimap { position: absolute; left: 14px; top: 100px; width: 212px; padding: 6px; border-radius: 14px; z-index: 6; pointer-events: auto;
+  background: var(--panel); border: 1px solid var(--line); box-shadow: var(--shadow); backdrop-filter: blur(12px); }
+#minimap canvas { display: block; width: 200px; height: 200px; border-radius: 9px; cursor: crosshair; image-rendering: auto; box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .08); }
+#minimap .mmHead { position: relative; display: flex; justify-content: space-between; align-items: center; gap: 6px; padding: 1px 2px 6px 4px; pointer-events: auto; }
+#minimap .mmHead span { font-family: var(--fontHead); font-size: 10.5px; letter-spacing: 1.4px; text-transform: uppercase; color: #fff; text-shadow: 0 1px 3px rgba(0, 0, 0, .8); display: inline-flex; align-items: center; gap: 6px; }
+#minimap .mmHead span::before { content: '⋮⋮'; letter-spacing: -1px; opacity: 0.55; font-size: 11px; }
+#minimap .mmBtn { pointer-events: auto; width: 22px; height: 22px; border-radius: 7px; border: 1px solid rgba(255, 255, 255, .25); background: rgba(10, 14, 22, .55); color: #fff; font-weight: 800; line-height: 1; padding: 0; }
+#minimap.mini { width: auto; padding: 0; }
+#minimap.mini canvas { display: none; }
+#minimap.mini .mmHead { position: static; padding: 7px 8px 7px 12px; gap: 10px; }
+@media (max-height: 700px) { #minimap canvas { width: 150px; height: 150px; } #minimap { width: 162px; } }
+@media (max-width: 760px) { #minimap { display: none; } #dayClock { top: auto; bottom: calc(100% - 100px); } }
+#ngRules { position: fixed; inset: 0; z-index: 60; display: flex; align-items: center; justify-content: center; background: rgba(6, 10, 16, .55); backdrop-filter: blur(3px); }
+#ngRules.hidden { display: none; }
+#ngRules .ngCard { width: min(620px, 94vw); max-height: 88vh; overflow: auto; border-radius: 18px; background: var(--panel); border: 1px solid var(--line); box-shadow: 0 30px 80px rgba(0, 0, 0, .55); color: var(--text); animation: mIn .25s ease-out; }
+#ngRules .ngHead { display: flex; justify-content: space-between; align-items: center; padding: 16px 20px 12px; border-bottom: 1px solid var(--line); }
+#ngRules h3 { margin: 0; font-family: var(--fontHead); font-weight: 700; font-size: 18px; background: linear-gradient(90deg, #ffe9a8, #f5c654); -webkit-background-clip: text; background-clip: text; color: transparent; }
+#ngRules .x { background: none; border: 0; color: var(--mute); font-size: 18px; padding: 4px 8px; border-radius: 8px; }
+#ngRules .x:hover { background: rgba(255, 255, 255, .08); color: var(--text); }
+#ngRules .ngBody { padding: 14px 20px 18px; }
+#ngRules .ngItem { display: flex; gap: 14px; margin-bottom: 14px; }
+#ngRules .ngItem i { flex: none; width: 40px; height: 40px; border-radius: 12px; display: flex; align-items: center; justify-content: center; font-style: normal; font-size: 20px; color: #f5c654;
+  background: radial-gradient(circle at 35% 30%, rgba(255, 255, 255, .14), rgba(0, 0, 0, .25) 70%); box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .08); }
+#ngRules .ngItem i svg { width: 22px; height: 22px; }
+#ngRules .ngItem b { font-size: 15px; }
+#ngRules .ngItem p { margin: 3px 0 0; color: var(--mute); font-size: 13.5px; line-height: 1.5; }
+
+/* окно «Игроки»: цвет фракции и мирные договоры */
+.swatchRow { display: flex; gap: 6px; flex-wrap: wrap; }
+.swatchRow .swatch { padding: 0; appearance: none; -webkit-appearance: none; }
+.peaceTag { display: inline-block; padding: 2px 8px; border-radius: 10px; font-size: 12px; font-weight: 600; background: rgba(120, 220, 140, 0.18); color: #9fe39f; border: 1px solid rgba(120, 220, 140, 0.4); margin-right: 4px; }
+.peaceTag.war { background: rgba(255, 110, 90, 0.16); color: #ff9b8a; border-color: rgba(255, 110, 90, 0.45); }
+
+/* карточка «что это» не перекрывает часы и мини-карту: стоит справа от них */
+@media (min-width: 761px) {
+  #inspect { left: 240px; top: 60px; z-index: 7; }
+  body.mmMini #inspect { left: 12px; top: 100px; }
+}
+@media (min-width: 761px) and (max-height: 700px) { #inspect { left: 190px; } }
+
+/* ---- диагностика сети и чат (общий / союзники / группа) ---- */
+#netStat { position: absolute; top: 58px; right: 12px; padding: 3px 9px; border-radius: 8px; background: var(--panel); border: 1px solid var(--line); font-size: 11.5px; color: var(--mute); font-variant-numeric: tabular-nums; pointer-events: none; z-index: 5; }
+#netStat b.ok { color: #8dff8d; }
+#netStat b.warn { color: #ffd36a; }
+#netStat b.bad { color: #ff8a7a; }
+#bChat { position: relative; }
+#chatBadge { position: absolute; top: -4px; right: -4px; min-width: 17px; height: 17px; padding: 0 4px; border-radius: 9px; background: #e0505e; color: #fff; font-size: 11px; line-height: 17px; text-align: center; }
+#chatBox { position: absolute; left: 14px; top: 320px; width: min(320px, calc(100vw - 28px)); height: 224px; max-height: calc(100vh - 350px); display: flex; flex-direction: column; border-radius: 13px; background: rgba(20, 26, 36, 0.90); border: 1px solid var(--line); box-shadow: 0 12px 30px rgba(0, 0, 0, 0.4); backdrop-filter: blur(10px); z-index: 9; overflow: hidden; }
+@media (max-height: 700px) { #chatBox { top: 270px; height: 190px; } }
+@media (max-width: 760px) { #chatBox { top: 60px; left: 10px; right: 10px; width: auto; height: 220px; } }
+.chatHead { display: flex; align-items: center; justify-content: space-between; gap: 6px; padding: 6px 8px; border-bottom: 1px solid var(--line); background: rgba(0, 0, 0, 0.22); }
+.chatTabs { display: flex; gap: 4px; flex: 1; }
+.chatTabs button { flex: 1; background: transparent; border: 1px solid transparent; border-radius: 7px; padding: 4px 6px; font-size: 12px; color: var(--mute); }
+.chatTabs button.on { background: var(--panel2); border-color: var(--line); color: var(--text); font-weight: 600; }
+.chatMin { background: transparent; border: 0; color: var(--mute); font-size: 14px; padding: 2px 6px; border-radius: 6px; }
+.chatMin:hover { background: rgba(255, 255, 255, 0.08); color: var(--text); }
+.chatList { flex: 1; overflow-y: auto; padding: 7px 9px; display: flex; flex-direction: column; gap: 5px; font-size: 12.5px; line-height: 1.38; user-select: text; -webkit-user-select: text; }
+.chatMsg { word-break: break-word; }
+.chatMsg .ct { font-size: 10.5px; color: var(--mute); margin-right: 4px; }
+.chatMsg .cn { font-weight: 700; margin-right: 4px; }
+.chatEmpty { color: var(--mute); font-size: 12px; text-align: center; margin: auto 0; padding: 10px 0; }
+.chatForm { display: flex; gap: 6px; padding: 6px 8px; border-top: 1px solid var(--line); background: rgba(0, 0, 0, 0.2); }
+.chatForm input { flex: 1; min-width: 0; background: rgba(0, 0, 0, 0.35); border: 1px solid var(--line); border-radius: 8px; padding: 5px 8px; color: var(--text); font-size: 12.5px; outline: none; user-select: text; -webkit-user-select: text; }
+.chatForm input:focus { border-color: var(--accent); }
+.chatForm button { padding: 5px 10px; font-size: 12px; }
+.allyBox { border: 1px solid rgba(90, 167, 232, 0.35); background: rgba(90, 167, 232, 0.07); border-radius: 10px; padding: 10px 12px; margin-bottom: 12px; }
+.allyChecks { display: flex; gap: 6px; flex-wrap: wrap; margin: 6px 0; }
+.allyChk { display: inline-flex; align-items: center; gap: 6px; padding: 5px 9px; border-radius: 8px; background: rgba(0, 0, 0, 0.28); border: 1px solid var(--line); font-size: 12.5px; color: var(--text); cursor: pointer; margin: 0; transition: border-color .14s, background .14s; }
+.allyChk:hover { border-color: rgba(245, 198, 84, 0.45); background: rgba(245, 198, 84, 0.08); }
+.allyChk input[type="checkbox"] { width: 16px; height: 16px; margin: 0; }
+
+/* ---- сеточка авто-присмыкания для чата и карты ---- */
+#hudSnapGrid {
+  position: fixed; inset: 0; z-index: 25; pointer-events: none;
+  background-image:
+    linear-gradient(to right, rgba(245, 198, 84, 0.16) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(245, 198, 84, 0.16) 1px, transparent 1px);
+  background-color: rgba(8, 12, 20, 0.14);
+}
+#hudSnapGrid.hidden { display: none; }
+#hudSnapPreview {
+  position: fixed; border: 2px dashed #f5c654; border-radius: 14px;
+}
+
+/* ---- Смертоносный час: предупреждение на весь экран красным текстом (не блок!) и баннер 1 часа ---- */
+#deadlyWarn {
+  position: fixed; inset: 0; z-index: 40; pointer-events: none;
+  display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 10px;
+  text-align: center;
+}
+#deadlyWarn.hidden { display: none; }
+#deadlyWarn .dwTitle {
+  font-family: var(--fontHead); font-weight: 900; letter-spacing: 3px; text-transform: uppercase;
+  font-size: clamp(36px, 6.2vw, 84px); line-height: 1.05;
+  color: #ff2222; text-shadow: 0 4px 28px rgba(0, 0, 0, .9), 0 0 36px rgba(255, 25, 25, .65);
+  animation: deadlyPulse 1.1s ease-in-out infinite;
+}
+#deadlyWarn .dwTime {
+  font-family: var(--fontHead); font-weight: 800; font-variant-numeric: tabular-nums;
+  font-size: clamp(28px, 4.4vw, 58px);
+  color: #ff4747; text-shadow: 0 3px 20px rgba(0, 0, 0, .9), 0 0 24px rgba(255, 25, 25, .6);
+}
+@keyframes deadlyPulse { 0%, 100% { transform: scale(1); opacity: 1; } 50% { transform: scale(1.03); opacity: .88; } }
+#deadlyBanner {
+  position: fixed; top: 86px; left: 50%; transform: translateX(-50%); z-index: 12; pointer-events: none;
+  display: flex; align-items: center; gap: 12px; padding: 7px 18px; border-radius: 999px;
+  background: rgba(34, 10, 14, .88); border: 1px solid rgba(255, 68, 68, .65);
+  box-shadow: 0 8px 28px rgba(0, 0, 0, .55);
+}
+#deadlyBanner.hidden { display: none; }
+#deadlyBanner .dbTitle { font-family: var(--fontHead); font-weight: 800; font-size: 14px; letter-spacing: .4px; color: #ff6b6b; text-transform: uppercase; }
+#deadlyBanner .dbTime { font-family: var(--fontHead); font-weight: 800; font-size: 16px; color: #fff; font-variant-numeric: tabular-nums; }
+  background: rgba(245, 198, 84, 0.12); box-shadow: 0 0 22px rgba(245, 198, 84, 0.25);
+  transition: left .06s ease-out, top .06s ease-out;
+}
+.snapHandle { cursor: grab; user-select: none; -webkit-user-select: none; touch-action: none; }
+.snapDragging, .snapDragging .snapHandle { cursor: grabbing !important; }
+.snapDragging { z-index: 28 !important; border-color: var(--gold) !important; box-shadow: 0 14px 36px rgba(0, 0, 0, 0.55) !important; }
+.chatGrip { color: var(--mute); font-size: 12px; letter-spacing: -1px; opacity: 0.65; padding-right: 2px; }
+</style>
+<style>
+  /* Generated page: the game world is rendered by Unity behind a transparent
+     Ultralight surface, so the page body must stay transparent. */
+  html, body { background: transparent !important; }
+  body { -webkit-user-select: none; user-select: none; overflow: hidden; }
 </style>
 </head>
 <body>
-  <div id="top">
-    <div class="panel" id="status"><b>Камень сердца:</b> <span id="sess">инициализация…</span>
-      <span class="dim"> | юнитов: <span id="units">0</span>, выбрано: <span id="sel">0</span>, FPS: <span id="fps">—</span></span>
-      <span id="err"></span></div>
+<!-- ======================= HUD ======================= -->
+<div id="hud" class="hidden">
+  <div id="resBar"></div>
+  <div id="topRight">
+    <button class="tbtn" id="bChat" title="Чат (общий / союзники / группа)"><span class="ico"></span><b id="chatBadge" class="hidden">0</b></button>
+    <button class="tbtn" id="bOnline" title="Игроки и союзники"><span class="ico"></span><b id="onlineCount">0</b></button>
+    <button class="tbtn" id="bTrade" title="Рынок"><span class="ico"></span></button>
+    <button class="tbtn" id="bAch" title="Достижения"><span class="ico"></span></button>
+    <button class="tbtn" id="bUnits" title="Юниты"><span class="ico"></span><span class="lbl">Юниты</span></button>
+    <button class="tbtn" id="bSettings" title="Настройки"><span class="ico"></span></button>
   </div>
-  <div id="actions" class="panel">
-    <button data-cmd="stop">Стоп (X)</button>
-    <button data-cmd="home">Домой (H)</button>
-    <button data-cmd="guard">Охрана (G)</button>
-    <button data-cmd="deselect">Снять (Esc)</button>
+  <div id="netStat" class="hidden" title="Состояние соединения с сервером"></div>
+  <div id="chatBox" class="hidden">
+    <div class="chatHead">
+      <span class="chatGrip" title="Перетащить чат по сетке (двойной клик — сброс)">⋮⋮</span>
+      <div class="chatTabs" id="chatTabs">
+        <button data-ch="global" class="on">Общий</button>
+        <button data-ch="allies">Союзники</button>
+        <button data-ch="group">Группа</button>
+      </div>
+      <button class="chatMin" id="chatClose" title="Скрыть чат">✕</button>
+    </div>
+    <div class="chatList" id="chatList"></div>
+    <form class="chatForm" id="chatForm">
+      <input id="chatInp" type="text" maxlength="240" placeholder="Написать в чат…" autocomplete="off">
+      <button type="submit" class="btn primary">Отпр.</button>
+    </form>
   </div>
-  <div id="help">ЛКМ — выбор в 3D, ПКМ — движение, X — стоп. Кнопки шлют команды мостом (сервер подтверждает выполнение).</div>
-<script>
-(function () {
-  "use strict";
-  // Bridge queue drained by the Unity host through __kamenDrain().
-  var queue = [], selection = [], state = null;
-  function post(message) { if (queue.length < 64) queue.push(message); }
-  window.__kamenDrain = function () { return JSON.stringify(queue.splice(0, 64)); };
-  window.kamenPush = function (data) {
-    if (!data || data.type !== "state") return false;
-    state = data;
-    selection = Array.isArray(data.selectedIds) ? data.selectedIds : [];
-    document.getElementById("sess").textContent = data.session || "";
-    document.getElementById("units").textContent = data.units || 0;
-    document.getElementById("sel").textContent = selection.length;
-    document.getElementById("fps").textContent = data.fps ? data.fps.toFixed(0) : "—";
-    document.getElementById("err").textContent = data.error || "";
-    return true;
-  };
-  function sendSelected(cmd, extra) {
-    if (!selection.length) { document.getElementById("err").textContent = "Сначала выберите юнитов."; return; }
-    post(Object.assign({ cmd: cmd, units: selection }, extra || {}));
+  <div id="toasts"></div>
+  <div id="deadlyWarn" class="hidden"><div class="dwTitle">СМЕРТОНОСНЫЙ ЧАС</div><div class="dwTime" id="deadlyWarnT">01:00</div></div>
+  <div id="deadlyBanner" class="hidden"><div class="dbTitle">Уничтожь всех и захвати цивилизации!</div><div class="dbTime" id="deadlyBannerT">59:59</div></div>
+  <div id="modeHint" class="hidden"></div>
+  <div id="basePick" class="hidden">
+    <h2>Выберите место для базы</h2>
+    <p>Не ближе 100 блоков к другим базам, не в воде и не на крутом склоне. Зелёный — можно, красный — нельзя.</p>
+  </div>
+  <div id="panel">
+    <div id="ptabs">
+      <button data-tab="squad" class="on"><span class="ico"></span>Отряд</button>
+      <button data-tab="base"><span class="ico"></span>База</button>
+      <button data-tab="build"><span class="ico"></span>Строительство</button>
+      <button data-tab="craft"><span class="ico"></span>Крафт и снаряжение</button>
+      <button data-tab="res"><span class="ico"></span>Валюты</button>
+      <button id="pToggle" title="Скрыть / показать панель (Tab)"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M6 9l6 6 6-6" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg><span class="kbd">Tab</span></button>
+    </div>
+    <div id="pbody"></div>
+  </div>
+  <div id="inspect" class="hidden"></div>
+  <div id="tooltip" class="hidden"></div>
+  <div id="modal" class="hidden"><div class="mcard"><div class="mhead"><h3 id="mTitle"></h3><button class="x" id="mClose"></button></div><div id="mBody"></div></div></div>
+  <div id="achPop" class="hidden"></div>
+</div>
+<script type="module">
+// =====================================================================
+//  Общие игровые данные (используются и сервером, и клиентом)
+//  Баланс, предметы, постройки, юниты, транспорт, достижения, палитра.
+// =====================================================================
+
+export const RES = ['gold', 'wood', 'stone', 'iron', 'food', 'iron_ore', 'gold_ore', 'coal', 'emerald_ore', 'emerald', 'diamond', 'obsidian', 'gunpowder', 'tritonium', 'fluorite', 'cinubium', 'akuragney', 'firestone', 'boulder'];
+// порядок отображения (панель ресурсов, стоимость, склады)
+export const RES_ORDER = ['gold', 'wood', 'stone', 'iron', 'food', 'iron_ore', 'gold_ore', 'emerald_ore', 'coal', 'emerald', 'diamond', 'obsidian', 'gunpowder', 'tritonium', 'fluorite', 'cinubium', 'akuragney', 'firestone', 'boulder'];
+// допустимые лоты рынка: дерево, минералы, руды, металлы и золото (включая обсидиан и акурагней)
+export const MARKET_RES = ['gold', 'wood', 'stone', 'food', 'iron', 'iron_ore', 'gold_ore', 'emerald_ore', 'coal', 'emerald', 'diamond', 'obsidian', 'tritonium', 'fluorite', 'cinubium', 'akuragney'];
+// базовые валюты — всегда на экране (верх-лево); остальные — во вкладке «Валюты» нижней панели
+export const BASE_RES = ['gold', 'wood', 'stone', 'iron', 'food'];
+
+export const RES_INFO = {
+  gold: {
+    name: 'Золото (слитки)',
+    where: 'Выплавляется в печи из золотой руды. Также золото дают переработка ресурсов на складе и рынок.',
+    how: 'Постройте печь, добудьте золотую руду и запустите плавку: 1 руда + топливо = 1 слиток.',
+    base: 'Плавка: 8 с в простой печи, 4.4 с в улучшенной, 2.5 с в быстрой.'
+  },
+  wood: {
+    name: 'Древесина',
+    where: 'Лесные массивы: дуб, сосна, берёза и древний исполин. Каждый вид содержит разный запас.',
+    how: 'Рубка топором или голыми руками (более чем в 2 раза медленнее). Деревья не растут сами — сажайте саженцы.',
+    base: 'Базовое время: 1.2 с за 1 ед. (деревянный топор), 2.7 с руками.'
+  },
+  stone: {
+    name: 'Камень',
+    where: 'Валуны на холмах и в горах, каменные шахты.',
+    how: 'Только с киркой (особые классы могут без инструментов).',
+    base: 'Базовое время: 2.0 с за 1 ед. (деревянная кирка).'
+  },
+  iron: {
+    name: 'Железо (слитки)',
+    where: 'Выплавляется в печи из железной руды.',
+    how: 'Постройте печь, добудьте железную руду и запустите плавку: 1 руда + топливо = 1 слиток.',
+    base: 'Плавка: 6 с в простой печи, 3.3 с в улучшенной, 1.9 с в быстрой.'
+  },
+  food: {
+    name: 'Еда',
+    where: 'Ягодные кусты на равнинах (не отрастают — собранный куст исчезает), фермы, добыча с волков.',
+    how: 'Сбор руками или любым юнитом. Фермы производят еду автоматически. Ягодами лечат юнитов: 1 еда = 5 HP.',
+    base: 'Базовое время: 1.3 с за 1 ед.'
+  },
+  iron_ore: {
+    name: 'Железная руда',
+    where: 'Железные жилы с рыжими прожилками в горах, железные шахты.',
+    how: 'Нужна любая кирка (особые классы могут без инструментов). Переплавляется в печи в железо.',
+    base: 'Базовое время: 3.2 с за 1 ед. (деревянная кирка).'
+  },
+  gold_ore: {
+    name: 'Золотая руда',
+    where: 'Золотые жилы у подножий гор и золотые шахты.',
+    how: 'Нужна каменная кирка или лучше (деревянной киркой добываются только камень и железо). Переплавляется в печи в золото.',
+    base: 'Базовое время: 4.8 с за 1 ед. (при скорости ×1).'
+  },
+  coal: {
+    name: 'Уголь',
+    where: 'Выжигается в печи из камня и древесины (1 камень + 1 дерево = 1 уголь).',
+    how: 'Лучшее топливо для печей: 1 уголь = 3 ед. жара, 1 дерево = 1 ед. жара.',
+    base: 'Выжиг: 5 с в простой печи, 2.8 с в улучшенной, 1.6 с в быстрой.'
+  },
+  emerald_ore: {
+    name: 'Изумрудная руда',
+    where: 'Изумрудные жилы (зелёные кристаллы) в горах и изумрудные шахты.',
+    how: 'Нужна кирка не хуже железной. Переплавляется в печи в изумруды.',
+    base: 'Базовое время: 6.8 с за 1 ед. (при скорости ×1).'
+  },
+  emerald: {
+    name: 'Изумруды',
+    where: 'Выплавляются в печи из изумрудной руды.',
+    how: '1 изумрудная руда + топливо = 1 изумруд. Нужны для изумрудных инструментов, брони и тритониума.',
+    base: 'Плавка: 10 с в простой печи, 5.6 с в улучшенной, 3.1 с в быстрой.'
+  },
+  diamond: {
+    name: 'Алмазы',
+    where: 'Алмазные жилы на карте и алмазные шахты. Руды нет — добывается сразу алмаз.',
+    how: 'Только изумрудной (или выше) киркой. Нужен для алмазного снаряжения, тритониума и цинубия.',
+    base: 'Базовое время: 9.2 с за 1 ед. (при скорости ×1).'
+  },
+  obsidian: {
+    name: 'Обсидиан',
+    where: 'Появляется только в горах (жилы обсидиана) и в 5 обсидиановых шахтах на карте, а также в кастомных шахтах.',
+    how: 'Нужна алмазная (или лучше) кирка. Идёт на обсидиановые стены, ворота, склады и древний горн; продаётся на складах в золото и на рынке.',
+    base: 'Базовое время: 12.0 с за 1 ед. (при скорости ×1 — самая долгая добыча).'
+  },
+  gunpowder: {
+    name: 'Порох',
+    where: 'Создаётся на верстаке (вкладка «Крафт» → «Материалы»).',
+    how: '4 дерева + 4 камня + 2 железа = 5 пороха. Хранится на складах. Пушка тратит 1 порох за выстрел.',
+    base: 'Создаётся мгновенно.'
+  },
+  tritonium: {
+    name: 'Тритониум',
+    where: 'Создаётся на верстаке (вкладка «Крафт» → «Материалы»), с 13 уровня базы.',
+    how: '75 алмазов + 280 изумрудов + 375 золота + 750 железа + 2250 камня = 1 тритониум. Нужен для тритониевых вещей, флюрита, цинубия и акурагнея.',
+    base: 'Создаётся мгновенно.'
+  },
+  fluorite: {
+    name: 'Флюрит',
+    where: 'Сплавляется только в Горне (Строительство → Горн).',
+    how: '15 тритониума = 1 флюрит. Нужен для флюритовых кирок, топоров, мечей, брони и рюкзаков.',
+    base: 'Горн: 3 мин за 1 шт., кузнечный горн — 2 мин, древний горн — 1 мин.'
+  },
+  cinubium: {
+    name: 'Цинубий',
+    where: 'Сплавляется только в Горне (Строительство → Горн).',
+    how: '10 тритониума + 5000 алмазов = 1 цинубий. Нужен для цинубиевых инструментов, брони, мечей, рюкзаков и акурагнея.',
+    base: 'Горн: 3 мин за 1 шт., кузнечный горн — 2 мин, древний горн — 1 мин.'
+  },
+  akuragney: {
+    name: 'Акурагней',
+    where: 'Сплавляется только в Горне (Строительство → Горн).',
+    how: '3 цинубия + 10 тритониума + 5 флюрита = 1 акурагней. Самый редкий и мощный материал для кирок, топоров, мечей, брони и рюкзаков.',
+    base: 'Горн: 4 мин за 1 шт., кузнечный горн — 2.7 мин, древний горн — 1.3 мин.'
+  },
+  firestone: {
+    name: 'Горючий камень',
+    where: 'Создаётся на верстаке (Крафт → Материалы).',
+    how: '3 угля + 20 камня + 3 пороха = 1 горючий камень. Снаряд катапульты: поджигает врагов на 10 секунд.',
+    base: 'Создаётся мгновенно.'
+  },
+  boulder: {
+    name: 'Каменный снаряд',
+    where: 'Создаётся на верстаке (Крафт → Материалы).',
+    how: '100 камня = 1 большой каменный снаряд для катапульты.',
+    base: 'Создаётся мгновенно.'
+  },
+  pop: {
+    name: 'Население',
+    where: 'Лимит определяется уровнем базы (Камень Сердца).',
+    how: 'Нанимайте юнитов через Камень Сердца за еду и золото. Улучшайте базу до 25 уровня, чтобы поднять лимит.',
+    base: 'Уровень 1: 10, уровень 15: 296, уровень 25: 500.'
   }
-  document.querySelectorAll("#actions button").forEach(function (button) {
-    button.addEventListener("click", function () {
-      var cmd = button.getAttribute("data-cmd");
-      if (cmd === "deselect") { post({ cmd: "select", units: [] }); return; }
-      if (cmd === "guard") { post({ cmd: "guard", units: selection, on: true }); return; }
-      sendSelected(cmd);
+};
+
+// Базовое время добычи 1 единицы при скорости 1.0 (секунды): камень самый быстрый, обсидиан самый долгий
+export const GATHER_TIME = { wood: 1.0, food: 1.3, stone: 2.0, iron: 3.2, gold: 4.8, iron_ore: 3.2, gold_ore: 4.8, coal: 2.55, emerald_ore: 6.8, diamond: 9.2, obsidian: 12.0 };
+// что даёт шахта каждого типа
+export const MINE_YIELD = { stone: 'stone', iron: 'iron_ore', gold: 'gold_ore', emerald: 'emerald_ore', diamond: 'diamond', obsidian: 'obsidian' };
+export function nodeRes(r) { return r.k === 8 ? MINE_YIELD[r.ore || 'stone'] : NODE[r.k].res; }
+// минимальный уровень кирки: камень и железо — любая (деревянная), золото — каменная (2), изумруды — железная (3), алмазы — изумрудная (5), обсидиан — алмазная (6)
+export const PICK_NEED = { gold_ore: 2, emerald_ore: 3, diamond: 5, obsidian: 6 };
+export function pickNeed(r) { const res = nodeRes(r); return PICK_NEED[res] || 1; }
+export const PICK_NEED_NAME = { 2: 'каменная', 3: 'железная', 5: 'изумрудная', 6: 'алмазная' };
+
+// ---------------------------------------------------------------- Печи и плавка
+export const FUEL = { coal: 3, wood: 1 };
+export const SMELT = {
+  iron: { name: 'Железо', in: { iron_ore: 1 }, out: 'iron', time: 6 },
+  gold: { name: 'Золото', in: { gold_ore: 1 }, out: 'gold', time: 8 },
+  emerald: { name: 'Изумруд', in: { emerald_ore: 1 }, out: 'emerald', time: 10 },
+  coal: { name: 'Уголь', in: { stone: 1, wood: 1 }, out: 'coal', time: 5, noFuel: true },
+  // Горн — сплавы тритониума, флюрита, цинубия и акурагнея
+  fluorite: { name: 'Флюрит', in: { tritonium: 8 }, out: 'fluorite', time: 180, noFuel: true, forge: true },
+  cinubium: { name: 'Цинубий', in: { tritonium: 4, fluorite: 3 }, out: 'cinubium', time: 180, noFuel: true, forge: true },
+  akuragney: { name: 'Акурагней', in: { tritonium: 5, fluorite: 2, cinubium: 1 }, out: 'akuragney', time: 240, noFuel: true, forge: true }
+};
+export const HEAL_PER_FOOD = 5;       // HP за 1 ед. еды
+export const HAND_WOOD_RATE = 0.45;   // голыми руками по дереву
+export const HAND_FOOD_RATE = 1.0;    // ягоды руками
+export const COOP_BONUS = 0.15;       // «Новая игра»: +15% к каждому за каждого дополнительного работника
+export const COOP_MAX = 1.75;
+export const BASE_BAG = 10;           // «Новая игра»: вместимость рук без рюкзака 10 (было 8)
+export const PROCESS_RATE = { wood: 25, stone: 15, iron: 7.5, food: 31, iron_ore: 11, emerald: 0.31, obsidian: 0.5 };
+// конец вайпа (по умолчанию 12.12.2026 14:00 МСК = 11:00 UTC, смертоносный бой 14:00-15:00 МСК); на сервере можно задать переменной WIPE_END
+export const WIPE_END = Date.UTC(2026, 11, 12, 11, 0, 0);
+
+// ---------------------------------------------------------------- Карта (вайп 2: ×1.7 больше = 2688x2688)
+export const WORLD_SIZE = 2688;       // кратно HM_STEP * 32 (192) и 128
+export const POS_SCALE = 20;          // шаг 0.05 блока в Uint16 бинарного пакета (до 3276.75 бл.)
+export const BASE_MIN_DIST = 100;
+export const BUILD_RADIUS = 120;      // постройки вокруг базы (1 уровень), см. buildRadius()
+// радиус строительства растёт с уровнем базы: 120 на 1 ур. -> 470 на 15-м -> 720 на 25-м
+export function buildRadius(l) { return 120 + (Math.max(1, Math.min(BASE_MAX_LEVEL, l || 1)) - 1) * 25; }
+export const WAREHOUSE_RADIUS = 75;   // максимальный радиус складов (база 25 ур.), см. whRadius()
+export const ORE_RESPAWN_MIN = 15 * 60;
+export const ORE_RESPAWN_MAX = 60 * 60;
+
+// ---------------------------------------------------------------- Ресурсные объекты
+export const K = { OAK: 0, PINE: 1, BIRCH: 2, ANCIENT: 3, ROCK: 4, IRON: 5, GOLD: 6, BUSH: 7, MINE: 8, SAPLING: 9, EMERALD: 10, DIAMOND: 11, OBSIDIAN: 12 };
+export const NODE = {
+  0: { name: 'Дуб', res: 'wood', amount: 60, r: 1.5, workers: 3 },
+  1: { name: 'Сосна', res: 'wood', amount: 45, r: 1.2, workers: 3 },
+  2: { name: 'Берёза', res: 'wood', amount: 30, r: 1.0, workers: 2 },
+  3: { name: 'Древний исполин', res: 'wood', amount: 180, r: 2.4, workers: 5 },
+  4: { name: 'Валун', res: 'stone', amount: 120, r: 1.8, workers: 3, pick: true },
+  5: { name: 'Железная жила', res: 'iron_ore', amount: 90, r: 1.6, workers: 3, pick: true },
+  6: { name: 'Золотая жила', res: 'gold_ore', amount: 60, r: 1.5, workers: 3, pick: true },
+  7: { name: 'Ягодный куст', res: 'food', amount: 30, r: 1.0, workers: 2 },
+  8: { name: 'Шахта', res: 'stone', amount: 3000, r: 9, workers: 8, pick: true },
+  9: { name: 'Саженец', res: null, amount: 0, r: 0.6, workers: 0 },
+  10: { name: 'Изумрудная жила', res: 'emerald_ore', amount: 50, r: 1.5, workers: 3, pick: true },
+  11: { name: 'Алмазная жила', res: 'diamond', amount: 40, r: 1.5, workers: 3, pick: true },
+  12: { name: 'Обсидиановая жила', res: 'obsidian', amount: 75, r: 1.7, workers: 3, pick: true }
+};
+export const DIAMOND_NODES = 16;     // больше алмазных жил под увеличенную карту
+export const OBSIDIAN_NODES = 42;    // жилы обсидиана только в горах
+export const OBSIDIAN_MINES = 5;     // 5 обсидиановых шахт на всю карту
+export const BUSH_REGROW = 0;        // ягодные кусты не отрастают: собранный куст исчезает
+export const SAPLING_GROW = 200;     // секунд («Новая игра»: быстрее)
+export const MINE_REGEN = 5;         // 1 ед. за N секунд
+export const MINE_MIN_FILL = 0.25;   // шахту начинают копать с 25% запаса
+export const MINE_AMOUNT = { stone: 3000, iron: 2000, gold: 1200, emerald: 900, diamond: 400, obsidian: 1500 };
+export function isDigMine(type) { return !!(BUILDINGS[type] && BUILDINGS[type].dig); }
+export function digMineAmount(ore, type = 'mine_dig') {
+  const d = BUILDINGS[type] && BUILDINGS[type].dig;
+  const mul = d && typeof d === 'object' && d.mul ? d.mul : 0.6;
+  return Math.round((MINE_AMOUNT[ore] || MINE_AMOUNT.stone) * mul);
+}
+export const MINE_REGEN_ORE = { emerald: 20, diamond: 90, obsidian: 25 };
+export const MINE_ORE_NAME = { stone: 'камень', iron: 'железная руда', gold: 'золотая руда', emerald: 'изумрудная руда', diamond: 'алмазы', obsidian: 'обсидиан' };
+
+// ---------------------------------------------------------------- База (вайп 2: 25 уровней, +15% стоимость всех уровней)
+export const BASE_MAX_LEVEL = 25;
+export function baseHP(l) { return l <= 10 ? 15000 * l : 150000 + (l - 10) * 30000; }
+export function basePop(l) { const lv = Math.max(1, Math.min(BASE_MAX_LEVEL, l || 1)); return Math.round(10 + (lv - 1) * 490 / (BASE_MAX_LEVEL - 1)); }
+export function baseTargets(l) { return l <= 15 ? Math.round(3 + (l - 1) * 54 / 14) : 57 + (l - 15) * 4; }
+export function baseUpgradeCost(toLevel) {
+  const raw = toLevel <= 15
+    ? 80 * Math.pow(1.5, toLevel - 2)
+    : 80 * Math.pow(1.5, 13) * Math.pow(1.24, toLevel - 15);
+  return { gold: Math.round(raw * 1.15 / 10) * 10 };
+}
+export const BASE_RADIUS = 6;
+// время строительства улучшения базы одним строителем (секунды); несколько строителей ускоряют
+const UPG_TIME = [0, 0, 15, 30, 180, 240, 300, 390, 480, 600, 720, 840, 960, 1080, 1200, 1500, 1620, 1740, 1860, 1980, 2100, 2220, 2340, 2460, 2580, 2700];
+export function baseUpgradeTime(toLevel) { return UPG_TIME[Math.max(2, Math.min(BASE_MAX_LEVEL, toLevel))]; }
+// радиус вокруг базы, в котором можно ставить склады: 15 на 1 ур. -> 50 на 15-м -> 75 на 25-м
+export function whRadius(l) { return Math.round(15 + (Math.max(1, Math.min(BASE_MAX_LEVEL, l || 1)) - 1) * 2.5); }
+
+// ---------------------------------------------------------------- Классы юнитов
+export const UNIT_CLASS = {
+  normal:    { name: 'Юнит', prefix: '', hp: 100, gather: 1, dmg: 0, scale: 1, speed: 7, cost: { food: 30 }, time: 12, level: 1, noTools: false },
+  brute:     { name: 'Громила', prefix: 'Громила', hp: 200, gather: 1.5, dmg: 0.10, scale: 1.5, speed: 6.6, cost: { food: 120, gold: 150 }, time: 40, level: 5, noTools: true },
+  leader:    { name: 'Вожак', prefix: 'Вожак', hp: 250, gather: 2, dmg: 0.20, scale: 2, speed: 6.6, cost: { food: 300, gold: 600 }, time: 75, level: 10, noTools: true },
+  boss:      { name: 'Главарь', prefix: 'Главарь', hp: 400, gather: 3, dmg: 0.30, scale: 3, speed: 6.4, cost: { food: 800, gold: 2500 }, time: 150, level: 15, noTools: true },
+  general:   { name: 'Генерал', prefix: 'Генерал', hp: 800, gather: 3.5, dmg: 0.404, scale: 2.7, widthScale: 3.15, speed: 6.5, cost: { food: 1600, gold: 4800 }, time: 180, level: 20, noTools: true, maxMinis: 3, miniCd: 60 },
+  commander: { name: 'Главнокомандующий', prefix: 'Главноком.', hp: 800, gather: 4.0, dmg: 1.4, scale: 3.4, speed: 6.4, cost: { food: 2500, gold: 8000 }, time: 210, level: 25, noTools: true, idleGold: 100, idleGoldEvery: 120 },
+  mini:      { name: 'Мини-воин', prefix: 'Мини', hp: 55, gather: 0.5, dmg: 0, baseDmg: 10, scale: 0.72, speed: 12.5, cost: {}, time: 0, level: 99, noTools: true, summon: true, pop: 0 }
+};
+export const UNIT_RADIUS = 0.45;
+export const HAND_DAMAGE = 6;
+export const ATTACK_INTERVAL = 1.0;
+export const MELEE_REACH = 0.9;
+export const GUARD_RADIUS = 16;
+
+// ---------------------------------------------------------------- Предметы (распределены под 25 уровней базы)
+// slot: hand | armor | pack | feet | item
+export const ITEMS = {
+  wood_pickaxe:       { name: 'Деревянная кирка', slot: 'hand', kind: 'pickaxe', tier: 1, mul: 1.0, dmg: 7, mat: 'wood', cost: { wood: 30 }, lvl: 1 },
+  stone_pickaxe:      { name: 'Каменная кирка', slot: 'hand', kind: 'pickaxe', tier: 2, mul: 1.4, dmg: 9, mat: 'stone', cost: { wood: 30, stone: 40 }, lvl: 1 },
+  iron_pickaxe:       { name: 'Железная кирка', slot: 'hand', kind: 'pickaxe', tier: 3, mul: 1.9, dmg: 12, mat: 'iron', cost: { wood: 40, iron: 40 }, lvl: 3 },
+  gold_pickaxe:       { name: 'Золотая кирка', slot: 'hand', kind: 'pickaxe', tier: 4, mul: 2.5, dmg: 15, mat: 'gold', cost: { wood: 40, iron: 30, gold: 40 }, lvl: 5 },
+  emerald_pickaxe:    { name: 'Изумрудная кирка', slot: 'hand', kind: 'pickaxe', tier: 5, mul: 3.2, dmg: 19, mat: 'emerald', cost: { wood: 40, iron: 30, emerald: 25 }, lvl: 9 },
+  diamond_pickaxe:    { name: 'Алмазная кирка', slot: 'hand', kind: 'pickaxe', tier: 6, mul: 4.0, dmg: 24, mat: 'diamond', cost: { wood: 50, gold: 30, diamond: 20 }, lvl: 11 },
+  tritonium_pickaxe:  { name: 'Тритониевая кирка', slot: 'hand', kind: 'pickaxe', tier: 7, mul: 5.0, dmg: 30, mat: 'tritonium', cost: { tritonium: 3, wood: 60 }, lvl: 14 },
+  fluorite_pickaxe:   { name: 'Флюритовая кирка', slot: 'hand', kind: 'pickaxe', tier: 8, mul: 6.4, dmg: 38, mat: 'fluorite', cost: { fluorite: 1, tritonium: 2, wood: 80 }, lvl: 18 },
+  cinubium_pickaxe:   { name: 'Цинубиевая кирка', slot: 'hand', kind: 'pickaxe', tier: 9, mul: 8.0, dmg: 50, mat: 'cinubium', cost: { cinubium: 1, wood: 100 }, lvl: 21 },
+  akuragney_pickaxe:  { name: 'Акурагнеивая кирка', slot: 'hand', kind: 'pickaxe', tier: 10, mul: 10.2, dmg: 66, mat: 'akuragney', cost: { akuragney: 1, cinubium: 1, wood: 120 }, lvl: 24 },
+
+  wood_axe:           { name: 'Деревянный топор', slot: 'hand', kind: 'axe', tier: 1, mul: 1.0, dmg: 8, mat: 'wood', cost: { wood: 25 }, lvl: 1 },
+  stone_axe:          { name: 'Каменный топор', slot: 'hand', kind: 'axe', tier: 2, mul: 1.4, dmg: 10, mat: 'stone', cost: { wood: 25, stone: 35 }, lvl: 1 },
+  iron_axe:           { name: 'Железный топор', slot: 'hand', kind: 'axe', tier: 3, mul: 1.9, dmg: 13, mat: 'iron', cost: { wood: 35, iron: 35 }, lvl: 3 },
+  gold_axe:           { name: 'Золотой топор', slot: 'hand', kind: 'axe', tier: 4, mul: 2.5, dmg: 16, mat: 'gold', cost: { wood: 35, iron: 25, gold: 35 }, lvl: 5 },
+  emerald_axe:        { name: 'Изумрудный топор', slot: 'hand', kind: 'axe', tier: 5, mul: 3.2, dmg: 20, mat: 'emerald', cost: { wood: 35, iron: 25, emerald: 20 }, lvl: 9 },
+  diamond_axe:        { name: 'Алмазный топор', slot: 'hand', kind: 'axe', tier: 6, mul: 4.0, dmg: 25, mat: 'diamond', cost: { wood: 45, gold: 25, diamond: 16 }, lvl: 11 },
+  tritonium_axe:      { name: 'Тритониевый топор', slot: 'hand', kind: 'axe', tier: 7, mul: 5.0, dmg: 31, mat: 'tritonium', cost: { tritonium: 3, wood: 50 }, lvl: 14 },
+  fluorite_axe:       { name: 'Флюритовый топор', slot: 'hand', kind: 'axe', tier: 8, mul: 6.4, dmg: 39, mat: 'fluorite', cost: { fluorite: 1, tritonium: 2, wood: 70 }, lvl: 18 },
+  cinubium_axe:       { name: 'Цинубиевый топор', slot: 'hand', kind: 'axe', tier: 9, mul: 8.0, dmg: 52, mat: 'cinubium', cost: { cinubium: 1, wood: 90 }, lvl: 21 },
+  akuragney_axe:      { name: 'Акурагнеивый топор', slot: 'hand', kind: 'axe', tier: 10, mul: 10.2, dmg: 68, mat: 'akuragney', cost: { akuragney: 1, cinubium: 1, wood: 110 }, lvl: 24 },
+
+  wood_sword:         { name: 'Деревянный меч', slot: 'hand', kind: 'sword', tier: 1, dmg: 10, mat: 'wood', cost: { wood: 35 }, lvl: 1 },
+  stone_sword:        { name: 'Каменный меч', slot: 'hand', kind: 'sword', tier: 2, dmg: 15, mat: 'stone', cost: { wood: 15, stone: 40 }, lvl: 1 },
+  iron_sword:         { name: 'Железный меч', slot: 'hand', kind: 'sword', tier: 3, dmg: 22, mat: 'iron', cost: { wood: 15, iron: 45 }, lvl: 3 },
+  gold_sword:         { name: 'Золотой меч', slot: 'hand', kind: 'sword', tier: 4, dmg: 30, mat: 'gold', cost: { iron: 30, gold: 50 }, lvl: 5 },
+  emerald_sword:      { name: 'Изумрудный меч', slot: 'hand', kind: 'sword', tier: 5, dmg: 40, mat: 'emerald', cost: { iron: 30, emerald: 30 }, lvl: 9 },
+  diamond_sword:      { name: 'Алмазный меч', slot: 'hand', kind: 'sword', tier: 6, dmg: 52, mat: 'diamond', cost: { gold: 30, diamond: 24 }, lvl: 12 },
+  tritonium_sword:    { name: 'Тритониевый меч', slot: 'hand', kind: 'sword', tier: 7, dmg: 66, mat: 'tritonium', cost: { tritonium: 4, wood: 50 }, lvl: 15 },
+  fluorite_sword:     { name: 'Флюритовый меч', slot: 'hand', kind: 'sword', tier: 8, dmg: 86, mat: 'fluorite', cost: { fluorite: 1, tritonium: 3, wood: 60 }, lvl: 19 },
+  cinubium_sword:     { name: 'Цинубиевый меч', slot: 'hand', kind: 'sword', tier: 9, dmg: 110, mat: 'cinubium', cost: { cinubium: 1, fluorite: 1, wood: 60 }, lvl: 22 },
+  akuragney_sword:    { name: 'Акурагнеивый меч', slot: 'hand', kind: 'sword', tier: 10, dmg: 142, mat: 'akuragney', cost: { akuragney: 1, cinubium: 1, wood: 80 }, lvl: 25 },
+
+  short_bow:          { name: 'Короткий лук', slot: 'hand', kind: 'bow', tier: 1, dmg: 8, range: 20, mat: 'wood', cost: { wood: 50 }, lvl: 1 },
+  composite_bow:      { name: 'Составной лук', slot: 'hand', kind: 'bow', tier: 2, dmg: 12, range: 24, mat: 'iron', cost: { wood: 60, iron: 25 }, lvl: 3 },
+  long_bow:           { name: 'Длинный лук', slot: 'hand', kind: 'bow', tier: 3, dmg: 17, range: 28, mat: 'gold', cost: { wood: 80, iron: 30, gold: 20 }, lvl: 5 },
+
+  wood_armor:         { name: 'Деревянная броня', slot: 'armor', kind: 'armor', tier: 1, reduce: 0.15, mat: 'wood', cost: { wood: 60 }, lvl: 1 },
+  iron_armor:         { name: 'Железная броня', slot: 'armor', kind: 'armor', tier: 2, reduce: 0.30, mat: 'iron', cost: { wood: 20, iron: 80 }, lvl: 3 },
+  gold_armor:         { name: 'Золотая броня', slot: 'armor', kind: 'armor', tier: 3, reduce: 0.42, mat: 'gold', cost: { iron: 40, gold: 80 }, lvl: 5 },
+  emerald_armor:      { name: 'Изумрудная броня', slot: 'armor', kind: 'armor', tier: 4, reduce: 0.54, mat: 'emerald', cost: { iron: 40, emerald: 50 }, lvl: 9 },
+  diamond_armor:      { name: 'Алмазная броня', slot: 'armor', kind: 'armor', tier: 5, reduce: 0.65, mat: 'diamond', cost: { gold: 40, diamond: 40 }, lvl: 12 },
+  tritonium_armor:    { name: 'Тритониевая броня', slot: 'armor', kind: 'armor', tier: 6, reduce: 0.74, mat: 'tritonium', cost: { tritonium: 5 }, lvl: 15 },
+  fluorite_armor:     { name: 'Флюритовая броня', slot: 'armor', kind: 'armor', tier: 7, reduce: 0.81, mat: 'fluorite', cost: { fluorite: 2, tritonium: 2 }, lvl: 19 },
+  cinubium_armor:     { name: 'Цинубиевая броня', slot: 'armor', kind: 'armor', tier: 8, reduce: 0.87, mat: 'cinubium', cost: { cinubium: 2, fluorite: 1 }, lvl: 22 },
+  akuragney_armor:    { name: 'Акурагниевая броня', slot: 'armor', kind: 'armor', tier: 9, reduce: 0.92, mat: 'akuragney', cost: { akuragney: 2, cinubium: 1 }, lvl: 25 },
+
+  small_pack:         { name: 'Малый рюкзак', slot: 'pack', kind: 'pack', tier: 1, cap: 25, cost: { wood: 20 }, lvl: 1 },
+  medium_pack:        { name: 'Средний рюкзак', slot: 'pack', kind: 'pack', tier: 2, cap: 50, cost: { wood: 40, iron: 10 }, lvl: 2 },
+  large_pack:         { name: 'Большой рюкзак', slot: 'pack', kind: 'pack', tier: 3, cap: 90, cost: { wood: 60, iron: 30 }, lvl: 4 },
+  huge_pack:          { name: 'Огромный рюкзак', slot: 'pack', kind: 'pack', tier: 4, cap: 150, cost: { wood: 80, iron: 50, gold: 20 }, lvl: 7 },
+  tritonium_pack:     { name: 'Тритониевый рюкзак', slot: 'pack', kind: 'pack', tier: 5, cap: 500, cost: { tritonium: 4 }, lvl: 14 },
+  fluorite_pack:      { name: 'Флюритовый рюкзак', slot: 'pack', kind: 'pack', tier: 6, cap: 850, mat: 'fluorite', cost: { fluorite: 1, tritonium: 3 }, lvl: 18 },
+  cinubium_pack:      { name: 'Цинубиевый рюкзак', slot: 'pack', kind: 'pack', tier: 7, cap: 1300, mat: 'cinubium', cost: { cinubium: 1, fluorite: 1 }, lvl: 21 },
+  akuragney_pack:     { name: 'Акурагнеивый рюкзак', slot: 'pack', kind: 'pack', tier: 8, cap: 2000, mat: 'akuragney', cost: { akuragney: 1, cinubium: 1 }, lvl: 24 },
+  sapling:            { name: 'Саженец', slot: 'item', kind: 'sapling', cost: { wood: 15 }, lvl: 1 },
+  // удочки: вылавливают валюту своего материала (случайное количество); перезарядка — см. fishEvery()
+  wood_rod:         { name: 'Деревянная удочка', slot: 'hand', kind: 'rod', tier: 1, mat: 'wood', catch: [10, 50], dmg: 5, cost: { wood: 40 }, lvl: 1 },
+  stone_rod:        { name: 'Каменная удочка', slot: 'hand', kind: 'rod', tier: 2, mat: 'stone', catch: [10, 15], dmg: 6, cost: { wood: 25, stone: 45 }, lvl: 2 },
+  iron_rod:         { name: 'Железная удочка', slot: 'hand', kind: 'rod', tier: 3, mat: 'iron', catch: [5, 30], dmg: 7, cost: { wood: 30, iron: 60 }, lvl: 4 },
+  gold_rod:         { name: 'Золотая удочка', slot: 'hand', kind: 'rod', tier: 4, mat: 'gold', catch: [3, 20], dmg: 8, cost: { iron: 40, gold: 120 }, lvl: 6 },
+  emerald_rod:      { name: 'Изумрудная удочка', slot: 'hand', kind: 'rod', tier: 5, mat: 'emerald', catch: [1, 5], dmg: 9, cost: { gold: 60, emerald: 60 }, lvl: 10 },
+  diamond_rod:      { name: 'Алмазная удочка', slot: 'hand', kind: 'rod', tier: 6, mat: 'diamond', catch: [1, 5], dmg: 10, cost: { diamond: 50 }, lvl: 12 },
+  // бинт — мгновенно и полностью лечит одного выбранного юнита
+  bandage:          { name: 'Бинт', slot: 'item', kind: 'bandage', cost: { food: 1000 }, lvl: 1 },
+  // плетёные шлёпанцы — отдельный слот «ноги», +15% к скорости; всего не больше 10 пар
+  wicker_slippers:  { name: 'Плетёные шлёпанцы', slot: 'feet', kind: 'feet', speed: 0.15, mat: 'wood', cost: { tritonium: 1, diamond: 750, gold: 800, emerald: 750 }, lvl: 1, max: 10 }
+};
+export const BANDAGE_HEAL = 'full';
+export const SLIPPERS_MAX = 10;
+export const FISH_EVERY = 15;
+export const FISH_CD = { diamond: 180, emerald: 120, gold: 60 };
+export function fishEvery(id) { const it = ITEMS[id]; return (it && FISH_CD[it.mat]) || FISH_EVERY; }
+// Материалы, которые создаются на верстаке и хранятся на складах (как валюта)
+export const CRAFT_RES = {
+  gunpowder: { name: 'Порох', cost: { wood: 4, stone: 4, iron: 2 }, out: 5, lvl: 1 },
+  tritonium: { name: 'Тритониум', cost: { diamond: 75, emerald: 280, gold: 375, iron: 750, stone: 2250 }, out: 1, lvl: 13 },
+  firestone: { name: 'Горючий камень', cost: { coal: 3, stone: 20, gunpowder: 3 }, out: 1, lvl: 8 },
+  boulder:   { name: 'Каменный снаряд', cost: { stone: 100 }, out: 1, lvl: 8 }
+};
+export const MAT_COLOR = { wood: 0xa0703c, stone: 0x8e8e88, iron: 0xc9ced6, gold: 0xf2c24a, emerald: 0x2fcf7a, diamond: 0x8be9f5, obsidian: 0x3b1f5e, tritonium: 0x9b6bff, fluorite: 0xff6fb5, cinubium: 0x2f7dff, akuragney: 0xff1744 };
+// цвета ресурсов (добыча на земле, искры, рюкзаки)
+export const RES_COLOR = { gold: 0xf2c24a, wood: 0xa0703c, stone: 0x9b9a93, iron: 0xc9ced6, food: 0xd23a4a, iron_ore: 0xb5683c, gold_ore: 0xd9b24a, coal: 0x2e2c2a, emerald_ore: 0x4f8f62, emerald: 0x2fcf7a, diamond: 0x8be9f5, obsidian: 0x4b2478, gunpowder: 0x3d3a35, tritonium: 0x9b6bff, fluorite: 0xff6fb5, cinubium: 0x2f7dff, akuragney: 0xff1744, firestone: 0xe0592a, boulder: 0x8a8780 };
+
+// ---------------------------------------------------------------- Постройки
+// shape: 'circle' (r) | 'rect' (w,d)
+export const BUILDINGS = {
+  workbench: { name: 'Верстак', cat: 'economy', cost: { wood: 40 }, hp: 700, shape: 'rect', w: 4.4, d: 2.8, r: 2.6, time: 12, lvl: 1, height: 2.7, workbench: true },
+  furnace_basic:    { name: 'Простая печь', cat: 'economy', cost: { stone: 40 }, hp: 1200, shape: 'circle', r: 1.9, time: 15, lvl: 1, height: 3.9, furnace: { speed: 1, fuel: 3 } },
+  furnace_improved: { name: 'Улучшенная печь', cat: 'economy', cost: { stone: 120, iron: 30 }, hp: 2500, shape: 'rect', w: 4.4, d: 3.6, r: 2.9, time: 30, lvl: 3, height: 5.6, furnace: { speed: 1.8, fuel: 2 } },
+  furnace_fast:     { name: 'Быстрая печь', cat: 'economy', cost: { stone: 220, iron: 80, gold: 30 }, hp: 4500, shape: 'circle', r: 3.0, time: 45, lvl: 6, height: 6.8, furnace: { speed: 3.2, fuel: 1 } },
+  // Горны — сплавляют тритониум во флюрит, цинубий и акурагней
+  forge_1: { name: 'Горн', cat: 'economy', cost: { stone: 800, iron: 400, gold: 200 }, hp: 5000, shape: 'rect', w: 4.6, d: 4.2, r: 3.1, time: 60, lvl: 13, height: 4.2, furnace: { speed: 1, fuel: 0, forge: true } },
+  forge_2: { name: 'Кузнечный горн', cat: 'economy', cost: { stone: 1500, iron: 1000, gold: 500, emerald: 50 }, hp: 8000, shape: 'rect', w: 5.2, d: 4.6, r: 3.5, time: 90, lvl: 17, height: 5, furnace: { speed: 1.5, fuel: 0, forge: true } },
+  forge_3: { name: 'Древний горн', cat: 'economy', cost: { stone: 3000, iron: 2500, gold: 1200, diamond: 100, obsidian: 40 }, hp: 12000, shape: 'circle', r: 3.4, time: 120, lvl: 20, height: 6.4, furnace: { speed: 3, fuel: 0, forge: true } },
+  wh_wood:     { name: 'Деревянный склад', cat: 'storage', cost: { wood: 150 }, hp: 2500, cap: 600, shape: 'rect', w: 7, d: 6, r: 4.2, time: 30, lvl: 1, warehouse: true, height: 5 },
+  wh_stone:    { name: 'Каменный склад', cat: 'storage', cost: { wood: 120, stone: 300 }, hp: 8000, cap: 1800, shape: 'rect', w: 8, d: 7, r: 4.8, time: 60, lvl: 3, warehouse: true, height: 6 },
+  wh_iron:     { name: 'Железный склад', cat: 'storage', cost: { stone: 300, iron: 300 }, hp: 20000, cap: 5000, shape: 'rect', w: 9, d: 8, r: 5.4, time: 90, lvl: 6, warehouse: true, height: 7 },
+  wh_obsidian: { name: 'Обсидиановый склад', cat: 'storage', cost: { stone: 400, iron: 200, obsidian: 216 }, hp: 40000, cap: 20000, shape: 'rect', w: 10, d: 9, r: 6.0, time: 120, lvl: 16, warehouse: true, height: 8 },
+  farm:      { name: 'Ферма', cat: 'economy', cost: { wood: 80 }, hp: 800, shape: 'rect', w: 9, d: 9, r: 5.5, time: 25, lvl: 1, height: 1.2, foodEvery: 3, food: 1 },
+  farm_good: { name: 'Хорошая ферма', cat: 'economy', cost: { wood: 160, stone: 60 }, hp: 1400, shape: 'rect', w: 9, d: 9, r: 5.5, time: 40, lvl: 4, height: 1.2, foodEvery: 3, food: 2 },
+  farm_best: { name: 'Богатая ферма', cat: 'economy', cost: { wood: 260, stone: 120, iron: 40 }, hp: 2200, shape: 'rect', w: 9, d: 9, r: 5.5, time: 60, lvl: 8, height: 1.2, foodEvery: 3, food: 3 },
+  wall_stone:    { name: 'Каменная стена', cat: 'defense', cost: { stone: 25 }, hp: 1500, shape: 'rect', w: 4, d: 1.2, r: 2.1, time: 8, lvl: 2, height: 3.2, support: true },
+  wall_iron:     { name: 'Железная стена', cat: 'defense', cost: { stone: 10, iron: 20 }, hp: 3500, shape: 'rect', w: 4, d: 1.2, r: 2.1, time: 12, lvl: 7, height: 3.4, support: true },
+  wall_obsidian: { name: 'Обсидиановая стена', cat: 'defense', cost: { stone: 20, obsidian: 15 }, hp: 7200, shape: 'rect', w: 4, d: 1.2, r: 2.1, time: 18, lvl: 16, height: 3.8, support: true },
+  gate:          { name: 'Ворота', cat: 'defense', cost: { wood: 30, stone: 45 }, hp: 2000, shape: 'rect', w: 4.4, d: 1.4, r: 2.3, time: 15, lvl: 2, height: 4, gate: true },
+  gate_iron:     { name: 'Железные ворота', cat: 'defense', cost: { stone: 40, iron: 90 }, hp: 6000, shape: 'rect', w: 4.4, d: 1.4, r: 2.3, time: 25, lvl: 6, height: 4.2, gate: true },
+  gate_obsidian: { name: 'Обсидиановые ворота', cat: 'defense', cost: { stone: 60, iron: 40, obsidian: 45 }, hp: 12000, shape: 'rect', w: 4.4, d: 1.4, r: 2.3, time: 35, lvl: 16, height: 4.5, gate: true },
+  tower:     { name: 'Сторожевая башня', cat: 'defense', cost: { wood: 80, stone: 120 }, hp: 3000, shape: 'circle', r: 2.2, time: 30, lvl: 3, height: 7, climb: true, support: true, slots: 4 },
+  // шипы — полоса как у стены (4 × 1.4), прилипают к стенам и друг к другу
+  spikes:    { name: 'Деревянные шипы', cat: 'defense', cost: { wood: 35 }, hp: 700, shape: 'rect', w: 4, d: 1.4, r: 2.2, time: 7, lvl: 1, height: 1.3, passable: true, dps: 12 },
+  // платформы — второй ярус: ставятся на высоте (на стены, в линию стен или свободно), по ним ходят и на них строят
+  platform_stone: { name: 'Каменная платформа', cat: 'defense', cost: { stone: 60 }, hp: 2500, shape: 'rect', w: 4, d: 4, r: 2.6, time: 18, lvl: 4, height: 3.2, deck: true, support: true, climbLadder: true },
+  platform_iron:  { name: 'Железная платформа', cat: 'defense', cost: { stone: 20, iron: 50 }, hp: 5000, shape: 'rect', w: 4, d: 4, r: 2.6, time: 24, lvl: 8, height: 3.2, deck: true, support: true, climbLadder: true },
+  // настил без ножек: кладётся только сверху на стену или платформу
+  platform_slab:  { name: 'Настил без опор', cat: 'defense', cost: { stone: 40 }, hp: 2000, shape: 'rect', w: 4, d: 4, r: 2.6, time: 12, lvl: 4, height: 0.4, deck: true, support: true, climbLadder: true, legless: true },
+  platform_slab_iron: { name: 'Железный настил без опор', cat: 'defense', cost: { stone: 10, iron: 45 }, hp: 4500, shape: 'rect', w: 4, d: 4, r: 2.6, time: 16, lvl: 7, height: 0.4, deck: true, support: true, climbLadder: true, legless: true, iron: true },
+  ladder:    { name: 'Лестница', cat: 'defense', cost: { wood: 15 }, hp: 300, shape: 'rect', w: 1.2, d: 1.6, r: 0.9, time: 5, lvl: 2, height: 3.4, needSupport: true, ladder: true, passable: true },
+  bridge:    { name: 'Мост', cat: 'economy', cost: { wood: 3 }, perBlocks: 1, hp: 1500, lvl: 1, bridge: true, time: 10, height: 0.5 },
+  // горная лестница: от подножия до верха склона — без неё на гору не подняться (спускаться можно и так)
+  mtn_ladder: { name: 'Горная лестница', cat: 'economy', cost: { wood: 4, stone: 1 }, perBlocks: 1, hp: 1200, lvl: 2, bridge: true, lad: true, time: 10, height: 0.4 },
+  cannon:    { name: 'Пушка', cat: 'defense', cost: { wood: 40, stone: 40, iron: 120 }, hp: 1500, shape: 'circle', r: 1.6, time: 35, lvl: 6, height: 1.6, cannon: true, range: 45, reload: 3.5 },
+  // 0.16: катапульта — в 3 раза дороже пушки, большая, стреляет горючими камнями или каменными снарядами; нужен 1 юнит-наводчик
+  catapult:  { name: 'Катапульта', cat: 'defense', cost: { wood: 320, stone: 160, iron: 60, gold: 60 }, hp: 2600, shape: 'rect', w: 4.2, d: 5.4, r: 3.4, time: 60, lvl: 8, height: 3.4, catapult: true, range: 58, reload: 7.5 },
+  // 0.16: балка — сваи в реке: ставятся только в воду, верх — на уровне воды; на балки кладут настил
+  pile:      { name: 'Балка', cat: 'defense', cost: { wood: 40, stone: 10 }, hp: 1200, shape: 'rect', w: 1.4, d: 1.4, r: 1, time: 8, lvl: 4, height: 0, pile: true, support: true },
+  mine_dig:   { name: 'Своя шахта', cat: 'economy', cost: { gold: 3000 }, hp: 2000, shape: 'circle', r: 9, time: 90, lvl: 4, dig: { tier: 1, mul: 0.6 } },
+  mine_dig_2: { name: 'Богатая шахта', cat: 'economy', cost: { gold: 7000 }, hp: 3500, shape: 'circle', r: 9, time: 120, lvl: 8, dig: { tier: 2, mul: 1.55 } },
+  mine_dig_3: { name: 'Великая шахта', cat: 'economy', cost: { gold: 12000 }, hp: 5000, shape: 'circle', r: 9, time: 150, lvl: 12, dig: { tier: 3, mul: 2.4 } },
+  path:      { name: 'Тропинка', cat: 'economy', cost: { gold: 1 }, perBlocks: 2, lvl: 1, path: true, removed: true },   // убрана (старые сохранения)
+  // медпункт: свои юниты в радиусе 50 блоков лечатся на 1 HP/с, пока их не бьют
+  medic:     { name: 'Медпункт', cat: 'economy', cost: { wood: 200, stone: 150, food: 100 }, hp: 3000, shape: 'rect', w: 6, d: 5, r: 3.6, time: 40, lvl: 3, height: 4, medic: { radius: 50, hps: 1, calm: 3 } },
+  // аванпост — дополнительная точка базы: вокруг него можно строить (радиус — половина радиуса базы)
+  outpost:   { name: 'Аванпост', cat: 'storage', cost: { gold: 30000 }, hp: 100000, shape: 'circle', r: 3.4, time: 120, lvl: 5, height: 8, outpost: true },
+  // флаг владельца у вырытой шахты (её можно снести самому, сломать врагам нельзя)
+  mine_flag: { name: 'Шахта игрока', cat: 'hidden', cost: {}, hp: 20000, shape: 'circle', r: 0.8, time: 1, lvl: 1, height: 3.2, passable: true, mineFlag: true },
+  sapling_plant: { name: 'Посадить саженец', cat: 'economy', cost: {}, item: 'sapling', lvl: 1, sapling: true, shape: 'circle', r: 0.6 },
+  // капкан: прячется в траве; наступивший враг стоит 15 с, потом капкан взводится заново за 30 с
+  trap:      { name: 'Капкан', cat: 'defense', cost: { iron: 100 }, hp: 400, shape: 'circle', r: 0.75, time: 4, lvl: 2, height: 0.35, passable: true, trap: { hold: 15, rearm: 30, r: 0.9 } },
+  // трофеи — даются за разрушенные постройки врага, ставятся бесплатно из инвентаря (украшение базы)
+  trophy_flag:   { name: 'Трофей: вражеский флаг', cat: 'hidden', trophy: true, cost: {}, hp: 400, shape: 'circle', r: 0.8, time: 3, lvl: 1, height: 3.4 },
+  trophy_skull:  { name: 'Трофей: череп башни', cat: 'hidden', trophy: true, cost: {}, hp: 600, shape: 'circle', r: 1.0, time: 3, lvl: 1, height: 2.8 },
+  trophy_shield: { name: 'Трофей: щит с ворот', cat: 'hidden', trophy: true, cost: {}, hp: 600, shape: 'circle', r: 0.9, time: 3, lvl: 1, height: 2.4 },
+  trophy_banner: { name: 'Трофей: знамя Камня Сердца', cat: 'hidden', trophy: true, cost: {}, hp: 1000, shape: 'circle', r: 1.3, time: 3, lvl: 1, height: 5.2 }
+};
+// какой трофей даёт разрушенная постройка (стены, шипы, настилы, капканы, мосты — без трофеев)
+export const TROPHY_OF = {
+  base: 'trophy_banner', outpost: 'trophy_banner', tower: 'trophy_skull', cannon: 'trophy_skull', catapult: 'trophy_skull', forge_1: 'trophy_flag', forge_2: 'trophy_flag', forge_3: 'trophy_flag', gate: 'trophy_shield', gate_iron: 'trophy_shield', gate_obsidian: 'trophy_shield',
+  wh_wood: 'trophy_flag', wh_stone: 'trophy_flag', wh_iron: 'trophy_flag', wh_obsidian: 'trophy_flag', workbench: 'trophy_flag', furnace_basic: 'trophy_flag', furnace_improved: 'trophy_flag',
+  furnace_fast: 'trophy_flag', farm: 'trophy_flag', farm_good: 'trophy_flag', farm_best: 'trophy_flag', medic: 'trophy_flag'
+};
+export const TROPHY_MAX = 300;
+export const BUILD_ORDER = ['wh_wood', 'wh_stone', 'wh_iron', 'wh_obsidian', 'workbench', 'furnace_basic', 'furnace_improved', 'furnace_fast', 'forge_1', 'forge_2', 'forge_3', 'farm', 'farm_good', 'farm_best', 'medic', 'outpost', 'bridge', 'mtn_ladder', 'sapling_plant', 'mine_dig', 'mine_dig_2', 'mine_dig_3', 'wall_stone', 'wall_iron', 'wall_obsidian', 'gate', 'gate_iron', 'gate_obsidian', 'tower', 'spikes', 'platform_stone', 'platform_iron', 'platform_slab', 'platform_slab_iron', 'pile', 'ladder', 'cannon', 'catapult', 'trap',
+  'ram_wood', 'ram_stone', 'ram_iron', 'ballista',
+  'cart_hand', 'cart_ox', 'wagon', 'chariot', 'coach'];
+
+// ---------------------------------------------------------------- Транспорт
+export const CARRIAGES = {
+  cart_hand: { name: 'Ручная тачка', cost: { wood: 60 }, speed: 1.1, seats: 1, cargo: 100, hp: 400, r: 1.4, time: 20, lvl: 2, animal: null },
+  cart_ox:   { name: 'Воловья телега', cost: { wood: 150, iron: 20 }, speed: 1.25, seats: 3, cargo: 350, hp: 900, r: 2.0, time: 35, lvl: 3, animal: 'ox' },
+  wagon:     { name: 'Крытая повозка', cost: { wood: 250, iron: 60 }, speed: 1.45, seats: 5, cargo: 700, hp: 1500, r: 2.4, time: 50, lvl: 5, animal: 'horse' },
+  chariot:   { name: 'Боевая колесница', cost: { wood: 120, iron: 80, gold: 30 }, speed: 2.2, seats: 2, cargo: 100, hp: 1200, r: 1.9, time: 45, lvl: 8, animal: 'horse2' },
+  coach:     { name: 'Древняя карета', cost: { wood: 400, iron: 150, gold: 80 }, speed: 1.7, seats: 8, cargo: 1000, hp: 2500, r: 2.6, time: 70, lvl: 10, animal: 'horse2' },
+  // тараны: строятся как транспорт, их несут над головой от 2 до 8 юнитов (speed — при 8 юнитах)
+  ram_wood:  { name: 'Деревянный таран', cost: { wood: 250 }, speed: 1.45, seats: 8, cargo: 0, hp: 900, r: 2.2, time: 30, lvl: 3, animal: null, ram: { dmg: 120 } },
+  ram_stone: { name: 'Каменный таран', cost: { stone: 300 }, speed: 1.0, seats: 8, cargo: 0, hp: 1800, r: 2.2, time: 45, lvl: 5, animal: null, ram: { dmg: 200 } },
+  ram_iron:  { name: 'Железный таран', cost: { iron: 250 }, speed: 0.65, seats: 8, cargo: 0, hp: 3200, r: 2.2, time: 60, lvl: 7, animal: null, ram: { dmg: 300 } },
+  // 0.15: баллиста на колёсах — точный выстрел по одной цели (юниты, тараны, баллисты, боссы), много пороха;
+  // в 1,5 раза медленнее железного тарана; нужен хотя бы 1 юнит внутри (второй — заряжающий: перезарядка быстрее)
+  ballista:  { name: 'Баллиста на колёсах', cost: { wood: 900, stone: 600, iron: 2000, gold: 400, emerald: 60 }, speed: 0.65 / 1.5, seats: 2, cargo: 0, hp: 2600, r: 2.1, time: 120, lvl: 9, animal: null,
+    ballista: { range: 40, reload: 5, reload2: 3.5, dmgUnit: 160, dmgCarriage: 450, dmgBoss: 1200, powder: 25 } }
+};
+export function isBallista(type) { return !!(CARRIAGES[type] && CARRIAGES[type].ballista); }
+// ---------------------------------------------------------------- Таран
+// Нацеленный таран прицеливается, разгоняется за accel секунд до максимума, врезается, отскакивает,
+// отходит назад и разгоняется снова. После hits ударов таран ломается. Урон удара — ram.dmg при полном разгоне
+// (железный таран сносит каменную стену за 5 ударов). Чем больше юнитов, тем выше скорость (не урон).
+export const RAM = { minCrew: 2, accel: 5, hits: 3, aim: 0.6, backSpeed: 0.55, bounce: 0.6, len: 8, crewMin: 0.35, tip: 4.1 };
+// места носильщиков вдоль бревна (x — сбоку, z — вдоль); по порядку: первые двое — спереди слева и сзади справа
+export const RAM_SEATS = [[-0.62, 2.7], [0.62, -2.7], [0.62, 2.7], [-0.62, -2.7], [-0.62, 0.9], [0.62, -0.9], [0.62, 0.9], [-0.62, -0.9]];
+export function isRam(type) { return !!(CARRIAGES[type] && CARRIAGES[type].ram); }
+export function ramSpeed(type, crew) {
+  const d = CARRIAGES[type]; if (!d || !d.ram || crew < RAM.minCrew) return 0;
+  const k = RAM.crewMin + (1 - RAM.crewMin) * (Math.min(8, crew) - 2) / 6;
+  return UNIT_SPEED * d.speed * k;
+}
+export const UNIT_SPEED = 7.6;        // «Новая игра»: юниты чуть быстрее
+
+// ---------------------------------------------------------------- Пушка
+export const CANNON = { dmgUnit: 70, dmgBuilding: 160, aoe: 3.5 };
+// 0.16: катапульта. Горючий камень: удар на 10% слабее пушки, но горение 10 с — всего на 30% больше урона, чем у пушки.
+// Каменный снаряд: тяжёлый удар по большой площади.
+export const CATAPULT = {
+  fire:  { res: 'firestone', dmgUnit: 63, dmgBuilding: 144, aoe: 4.2, burn: 10, burnUnit: 28, burnBuilding: 64 },
+  stone: { res: 'boulder', dmgUnit: 80, dmgBuilding: 190, aoe: 4.2 },
+  minRange: 8, flight: 1.6
+};
+// 0.16: верх балки — уровень воды
+export const PILE_TOP = 0;
+
+// ---------------------------------------------------------------- Волки (нейтральные хищники)
+export const WOLF = { hp: 60, dmg: 7, speed: 7.4, aggro: 12, leash: 40, max: 40, food: 15 };
+
+// ---------------------------------------------------------------- Достижения
+// gold — награда золотом (0.15; за полученные раньше достижения золото начисляется один раз при входе)
+export const ACHIEVEMENTS = [
+  { id: 'founder', name: 'Основатель', desc: 'Улучшите базу до 5 уровня', stat: 'baseLevel', goal: 5, gold: 150 },
+  { id: 'lumberjack', name: 'Лесоруб', desc: 'Добудьте 2000 древесины', stat: 'wood', goal: 2000, gold: 100 },
+  { id: 'miner', name: 'Рудокоп', desc: 'Добудьте 1000 камня или руды', stat: 'ore', goal: 1000, gold: 120 },
+  { id: 'artisan', name: 'Ремесленник', desc: 'Создайте 30 предметов', stat: 'crafted', goal: 30, gold: 100 },
+  { id: 'driver', name: 'Возница', desc: 'Проедьте 1500 блоков на транспорте', stat: 'travel', goal: 1500, gold: 120 },
+  { id: 'merchant', name: 'Купец', desc: 'Завершите 5 сделок на рынке', stat: 'trades', goal: 5, gold: 150 },
+  { id: 'warrior', name: 'Воитель', desc: 'Победите 40 врагов', stat: 'kills', goal: 40, gold: 250 },
+  { id: 'survivor', name: 'Выживший', desc: 'Удержите базу 3 часа', stat: 'survived', goal: 10800, gold: 300 },
+  { id: 'founder2', name: 'Градоначальник', desc: 'Улучшите базу до 10 уровня', stat: 'baseLevel', goal: 10, gold: 1000 },
+  { id: 'lord', name: 'Властелин Камня', desc: 'Улучшите базу до 15 уровня', stat: 'baseLevel', goal: 15, gold: 3000 },
+  { id: 'lumberjack2', name: 'Гроза лесов', desc: 'Добудьте 25 000 древесины', stat: 'wood', goal: 25000, gold: 600 },
+  { id: 'miner2', name: 'Горных дел мастер', desc: 'Добудьте 15 000 камня или руды', stat: 'ore', goal: 15000, gold: 800 },
+  { id: 'artisan2', name: 'Мастер-оружейник', desc: 'Создайте 300 предметов', stat: 'crafted', goal: 300, gold: 600 },
+  { id: 'driver2', name: 'Дальнобойщик', desc: 'Проедьте 20 000 блоков на транспорте', stat: 'travel', goal: 20000, gold: 700 },
+  { id: 'merchant2', name: 'Торговый дом', desc: 'Завершите 50 сделок на рынке', stat: 'trades', goal: 50, gold: 900 },
+  { id: 'warrior2', name: 'Полководец', desc: 'Победите 400 врагов', stat: 'kills', goal: 400, gold: 1500 },
+  { id: 'hunter', name: 'Волкодав', desc: 'Убейте 100 волков', stat: 'wolves', goal: 100, gold: 500 },
+  { id: 'fisher', name: 'Рыбак', desc: 'Сделайте 100 уловов', stat: 'fish', goal: 100, gold: 400 },
+  { id: 'medic', name: 'Полевой лекарь', desc: 'Используйте 20 бинтов', stat: 'bandages', goal: 20, gold: 400 },
+  { id: 'trophy', name: 'Собиратель трофеев', desc: 'Получите 15 трофеев', stat: 'trophies', goal: 15, gold: 800 },
+  { id: 'slayer', name: 'Охотник на чудовищ', desc: 'Победите босса', stat: 'bosses', goal: 1, gold: 1000 },
+  { id: 'slayer5', name: 'Гроза титанов', desc: 'Победите 5 боссов', stat: 'bosses', goal: 5, gold: 4000 },
+  { id: 'veteran', name: 'Старожил', desc: 'Удержите базу 24 часа', stat: 'survived', goal: 86400, gold: 2000 },
+  { id: 'emperor', name: 'Владыка гор', desc: 'Улучшите базу до 20 уровня', stat: 'baseLevel', goal: 20, gold: 6000 },
+  { id: 'legend', name: 'Повелитель цивилизации', desc: 'Улучшите базу до 25 уровня', stat: 'baseLevel', goal: 25, gold: 12000 }
+];
+
+// ---------------------------------------------------------------- Боссы (0.15)
+// Появляются без таймера и отсчёта (случайно, когда на карте нет босса), в случайном месте не ближе minBaseDist к любой базе
+// и аванпосту. Размер — в 2 раза больше Главаря (масштаб 6). Здоровье каждого больше, чем у базы 15 уровня (300 000).
+// Награду получает игрок, чей юнит (или его пушка/баллиста/башня) нанёс последний удар.
+// Механики: punch — удар по одной цели; stomp — топот по площади; roots — корни (замедление); summon — призыв волков;
+// breath — ледяное дыхание конусом (заморозка); boulder — бросок валуна по дальней цели; ring — огненное кольцо (горение);
+// charge — рывок; blink — телепорт к дальнему врагу; drain — вампиризм; enrage — ярость при малом здоровье.
+export const BOSS_SCALE = 6;
+export const BOSS_SPAWN = { minBaseDist: 90, firstMin: 600, firstMax: 1500, nextMin: 1800, nextMax: 3600, leash: 45, aggro: 26, max: 1 };
+export const BOSSES = {
+  golem: { n: 1, name: 'Каменный Колосс', hp: 360000, speed: 4.2, color: '#8f8b80', reach: 3.2, punch: 140, punchCd: 2.6,
+    stomp: { dmg: 45, r: 8, cd: 7 }, enrage: { at: 0.3, mul: 1.5 }, armor: 0.2,
+    desc: 'Топот по площади (оглушает), тяжёлый удар кулаком; при 30% здоровья приходит в ярость.',
+    reward: { res: { gold: 2000, stone: 3000, iron: 800 }, binv: { tower: 2, wall_iron: 10 }, items: { bandage: 2 } } },
+  treant: { n: 2, name: 'Древний Лесовик', hp: 420000, speed: 4.0, color: '#5e7a3a', reach: 3.4, punch: 120, punchCd: 2.4,
+    roots: { dmg: 20, r: 12, slow: 0.4, dur: 4, cd: 9 }, summon: { n: 3, cd: 40 }, regen: { calm: 15, perSec: 0.002 },
+    desc: 'Корни из-под земли замедляют всех рядом, зовёт стаю волков, восстанавливается, если его не бить 15 с.',
+    reward: { res: { gold: 2500, wood: 5000, food: 3000 }, binv: { farm_best: 2, medic: 1 }, items: { emerald_axe: 3, bandage: 3 } } },
+  troll: { n: 3, name: 'Ледяной Тролль', hp: 500000, speed: 4.4, color: '#8fc6e0', reach: 3.2, punch: 150, punchCd: 2.4,
+    breath: { dmg: 40, range: 14, cone: 0.6, freeze: 2, cd: 8 }, boulder: { dmg: 90, r: 4, range: 34, cd: 10 }, armor: 0.25,
+    desc: 'Ледяное дыхание конусом замораживает, швыряет валуны по дальним стрелкам.',
+    reward: { res: { gold: 3500, iron: 1800, emerald: 150 }, binv: { wh_iron: 1, gate_iron: 2 }, items: { bandage: 5 } } },
+  drake: { n: 4, name: 'Пепельный Ящер', hp: 620000, speed: 5.0, color: '#b0442c', reach: 3.6, punch: 170, punchCd: 2.2,
+    ring: { dps: 22, r: 10, dur: 4, cd: 11 }, charge: { dmg: 130, min: 10, max: 30, cd: 12 }, armor: 0.2,
+    desc: 'Огненное кольцо поджигает всех вокруг, рывок через поле боя сбивает и ранит.',
+    reward: { res: { gold: 4500, gunpowder: 600, coal: 800, diamond: 60 }, binv: { cannon: 2, furnace_fast: 1 }, items: { bandage: 5 } } },
+  shadow: { n: 5, name: 'Король Теней', hp: 800000, speed: 5.2, color: '#4b3a6b', reach: 3.4, punch: 160, punchCd: 2.0,
+    blink: { cd: 14, min: 12 }, drain: 0.5, summon: { n: 4, cd: 35 }, stomp: { dmg: 55, r: 9, cd: 9 }, enrage: { at: 0.25, mul: 1.7 }, armor: 0.3,
+    desc: 'Телепортируется к дальним врагам, вытягивает жизнь ударами, зовёт теневых волков, в ярости бьёт почти вдвое чаще.',
+    reward: { res: { gold: 6000, diamond: 150, emerald: 300, tritonium: 2 }, binv: { ballista: 1, tower: 2 }, items: { bandage: 8 } } }
+};
+export const BOSS_ORDER = ['golem', 'treant', 'troll', 'drake', 'shadow'];
+export function isBoss(cls) { return typeof cls === 'string' && cls.startsWith('boss_'); }
+
+// ---------------------------------------------------------------- Финальный час вайпа (0.15)
+// Когда наступает время вайпа, ничего не стирается: начинается финальная битва на 1 час. Погибшие в этот час
+// (уничтожен Камень Сердца) не могут поставить новую базу — даже с другого аккаунта (то же устройство/адрес) — 1 час.
+// Последний оставшийся игрок получает трофей «Победитель 1 Вайпа» (он переходит в следующий вайп и не ставится на карту).
+export const FINAL_PLACES = 3;   // 0.16: трофеи за 1, 2 и 3 место финальной битвы
+export const FINAL = { len: 3600, deathBan: 3600, wipeN: 2, warnSec: 60 };
+export const WIN_TROPHY = 'trophy_wipe2';
+// Возрождение: если все юниты погибли и призвать нового не на что — 1 юнит каждые 3 минуты
+export const RESPAWN = { every: 180 };
+
+// ---------------------------------------------------------------- Цвета фракций
+export const FACTION_COLORS = ['#d9534f', '#3b7dd8', '#e8a33d', '#5cb85c', '#9b59b6', '#1abc9c', '#e67eb5', '#f4f4f4'];
+
+// ---------------------------------------------------------------- Палитра мира
+// Все цвета сцены собраны здесь, чтобы их можно было подогнать под референс.
+export const PALETTE = {
+  skyTop: 0x4f95dc, skyHorizon: 0xcfe3ef, fog: 0xcbdde6,
+  sun: 0xfff0d6, hemiSky: 0xd8ecff, hemiGround: 0x7b9a55,
+  grass: [0x8cc657, 0x7fbb4c, 0x95cf5f, 0x86c052],
+  grassDark: [0x5f9a3e, 0x6aa646, 0x578f39],
+  sand: 0xe4d39a, dirt: 0xa78a5c, rock: [0x9b9a93, 0x8b8a84, 0xa9a79f], rockDark: 0x77756f, snow: 0xf2f4f5,
+  water: 0x4cb6d6, waterDeep: 0x2f8fb5,
+  trunk: 0x7a5232, oak: [0x5ea83f, 0x6bb548, 0x4f9a37], pine: [0x2f7a4a, 0x3a8a52], birchTrunk: 0xe9e4d8, birch: [0x9ccc4a, 0xb2d65a],
+  ancient: [0x3f8a3a, 0x4a9a3f], ancientTrunk: 0x5e3f28, bush: 0x4f9a3c, berry: 0xd23a4a,
+  ironVein: 0xc06a3a, goldVein: 0xf1c34a, emeraldVein: 0x2fcf7a, diamondVein: 0x8be9f5, obsidianVein: 0x7b3fe4, mineWood: 0x8a6136
+};
+
+// ---------------------------------------------------------------- Коды анимаций/состояний юнита
+export const ST = { IDLE: 0, MOVE: 1, CHOP: 2, MINE: 3, GATHER: 4, BUILD: 5, MELEE: 6, SHOOT: 7, CREW: 8, RIDE: 9, DIG: 10, CLIMB: 11, FISH: 12 };
+// шансы руды у новой (своей) шахты: камень … обсидиан (по уровням шахты)
+export const DIG_ORE_CHANCE = [['stone', 0.18], ['iron', 0.28], ['gold', 0.23], ['emerald', 0.14], ['diamond', 0.09], ['obsidian', 0.08]];
+export const DIG_ORE_CHANCE_BY_TIER = {
+  1: DIG_ORE_CHANCE,
+  2: [['stone', 0.12], ['iron', 0.27], ['gold', 0.24], ['emerald', 0.16], ['diamond', 0.11], ['obsidian', 0.10]],
+  3: [['stone', 0.06], ['iron', 0.24], ['gold', 0.25], ['emerald', 0.19], ['diamond', 0.13], ['obsidian', 0.13]]
+};
+export function rollDigOre(r, tier = 1) {
+  const tbl = DIG_ORE_CHANCE_BY_TIER[tier] || DIG_ORE_CHANCE;
+  let a = 0; for (const [o, c] of tbl) { a += c; if (r < a) return o; } return 'stone';
+}
+
+// Поворот как в Three.js (rotation.y): локальные -> мировые координаты
+export function rotLocalToWorld(lx, lz, rot) { const c = Math.cos(rot), s = Math.sin(rot); return [lx * c + lz * s, -lx * s + lz * c]; }
+export function rotWorldToLocal(dx, dz, rot) { const c = Math.cos(rot), s = Math.sin(rot); return [dx * c - dz * s, dx * s + dz * c]; }
+
+// Отображаемое имя юнита (с префиксом класса)
+export function unitDisplayName(u) { const p = UNIT_CLASS[u.cls] ? UNIT_CLASS[u.cls].prefix : ''; const s = u.rank ? '★'.repeat(u.rank) + ' ' : ''; return s + (p ? p + ' ' + u.name : u.name); }
+
+// ===================== «Новая игра»: новые механики =====================
+// Смена дня и ночи — по общим часам (сервер и все клиенты видят одно и то же время суток).
+// Сутки 20 минут: 14 минут день, 6 минут ночь. Ночью волки злее: дальше замечают, сильнее кусают, их больше.
+export const DAY = { len: 1200, night: 360, wolfAggro: 1.7, wolfDmg: 1.35, wolfExtra: 25 };
+export function dayInfo(ms = Date.now()) {
+  ms += (globalThis.__ngDayShift || 0);   // только для отладки клиента
+  const s = (ms / 1000) % DAY.len, dayLen = DAY.len - DAY.night;
+  const night = s >= dayLen;
+  const left = night ? DAY.len - s : dayLen - s;
+  // light: 1 — полдень, 0 — глубокая ночь (плавные сумерки по 70 с)
+  const tw = 70;
+  let light;
+  if (!night) light = Math.min(1, s / tw, (dayLen - s) / tw + 0.0);
+  else light = 0;
+  const dusk = !night && dayLen - s < tw * 1.6;          // вечер
+  const dawn = !night && s < tw * 1.6;                     // рассвет
+  return { s, night, left, light: Math.max(0, Math.min(1, light)), dusk, dawn, phase: s / DAY.len };
+}
+// Опыт и звания юнитов: за победы над волками (+1) и вражескими юнитами (+3).
+// Каждое звание: +12% урона, +8% здоровья. Звёзды видны над юнитом и в карточках.
+export const RANKS = [0, 3, 10, 25];
+export const RANK_NAMES = ['Новобранец', 'Боец', 'Ветеран', 'Герой'];
+export const RANK_DMG = 0.12, RANK_HP = 0.08;
+export function rankOf(xp) { let r = 0; for (let i = 1; i < RANKS.length; i++) if ((xp || 0) >= RANKS[i]) r = i; return r; }
+// Отдых у дома: юниты в радиусе стройки своей базы, не раненные последние 8 с, лечатся сами (1,5% здоровья в секунду).
+export const REST = { delay: 8, perSec: 0.015 };   // (не используется: лечение — только в Медпункте)
+// аванпосты: прочность по уровням, стоимость улучшений, лимит и отступ от чужих владений
+export const OUTPOST = { hp: [100000, 200000, 300000], up: [null, { gold: 30000 }, { gold: 50000 }], max: 3, minDist: 70 };
+export const SLAB_CHAIN = 5;           // настилов без опор подряд от каменной стены
+// мирный договор
+export const PEACE = { minBreak: 3600, breakDelay: 300, maxTimes: 4, offlineDays: 3 };
+// Осколки Камня Сердца: за каждые 10% прочности вражеского Камня Сердца, снятые вашими юнитами, — осколок
+// (если у врага есть осколки — забираете его, иначе появляется новый: не больше pairCap новых с одного врага за pairWindow секунд).
+// Разрушили Камень Сердца — забираете все его осколки и ещё один. Каждый осколок (до max): +3% к добыче и +2% к урону.
+export const SHARD = { chunk: 0.10, max: 10, gather: 0.03, dmg: 0.02, pairCap: 5, pairWindow: 6 * 3600 };
+export function shardBonus(n) { const k = Math.min(SHARD.max, n || 0); return { gather: k * SHARD.gather, dmg: k * SHARD.dmg }; }
+// Древний монумент в центре карты: кто простоит в круге capture секунд один — владеет им.
+// Владелец получает +20% к добыче всеми юнитами, в последние 3 дня перед вайпом — ×2 (+40%), в смертоносный час — ×3 (+60%).
+export const MONUMENT = { r: 14, capture: 60, gather: 0.20, finalDays: 3, finalMul: 2, deadlyMul: 3 };
+// защита от атак (реальное время): новая основная база — 3 часа (вся база в её радиусе), достроенный аванпост (доп. база) — 1 час.
+// Юниты новой базы те же 3 часа неуязвимы для других игроков — пока они не дальше unitRange блоков от своей основной базы.
+export const SHIELD = { base: 3 * 3600, outpost: 3600, units: 3 * 3600, unitRange: 450 };
+// Видимые габариты моделей [x0, x1, z0, z1] в локальных координатах (там, где модель шире пятна постройки:
+// крыльцо склада, труба печи, зубцы башни). Используются, чтобы постройка на платформе не свисала в воздух,
+// и для примагничивания «край в край».
+export const VIS_BOX = { workbench: [-2.2, 2.2, -1.4, 1.45], furnace_improved: [-2.2, 2.25, -1.8, 2.25], furnace_fast: [-3, 3, -3, 3.5], wh_wood: [-3.8, 3.8, -3.6, 3.6], wh_stone: [-4.2, 4.2, -4.1, 4.75], wh_iron: [-4.6, 4.6, -4.1, 4.1], wh_obsidian: [-5.2, 5.2, -4.6, 4.6], tower: [-2.9, 2.9, -2.9, 2.9], cannon: [-1.6, 1.6, -1.7, 1.6], medic: [-3, 3, -2.5, 2.95], trap: [-0.9, 1.5, -1, 0.85], trophy_flag: [-0.8, 1.25, -0.8, 0.8] };
+// габариты постройки: пятно ∪ видимая модель
+export function boxOf(type) {
+  const d = BUILDINGS[type]; if (!d) return [-1, 1, -1, 1];
+  const hw = d.shape === 'rect' ? d.w / 2 : (d.r || 1), hd = d.shape === 'rect' ? d.d / 2 : (d.r || 1);
+  const v = VIS_BOX[type];
+  return v ? [Math.min(-hw, v[0]), Math.max(hw, v[1]), Math.min(-hd, v[2]), Math.max(hd, v[3])] : [-hw, hw, -hd, hd];
+}
+// точки-пробы видимых габаритов (для круглых построек — без углов рамки)
+export function boxSamples(type, x, z, rot, step = 0.5) {
+  const b = boxOf(type), d = BUILDINGS[type], c = Math.cos(rot || 0), s = Math.sin(rot || 0), out = [];
+  const R = d && d.shape !== 'rect' ? Math.max(-b[0], b[1], -b[2], b[3]) + 1e-6 : Infinity;
+  const nx = Math.max(2, Math.ceil((b[1] - b[0]) / step)), nz = Math.max(2, Math.ceil((b[3] - b[2]) / step));
+  for (let i = 0; i <= nx; i++) for (let j = 0; j <= nz; j++) {
+    const lx = b[0] + (b[1] - b[0]) * i / nx, lz = b[2] + (b[3] - b[2]) * j / nz;
+    if (lx * lx + lz * lz > R * R) continue;
+    out.push(x + lx * c + lz * s, z - lx * s + lz * c);
+  }
+  return out;
+}
+export function monumentBonus(wipeEnd, now = Date.now(), finalActive = false) {
+  if (finalActive) return MONUMENT.gather * MONUMENT.deadlyMul;
+  const left = wipeEnd - now;
+  return MONUMENT.gather * (left > 0 && left < MONUMENT.finalDays * 86400000 ? MONUMENT.finalMul : 1);
+}
+
+export function sanitizeName(s, max) { return String(s || '').replace(/[<>&"'`\\]/g, '').replace(/\s+/g, ' ').trim().slice(0, max); }
+// =====================================================================
+//  Встроенные SVG-иконки (без эмодзи)
+// =====================================================================
+const S = (body, vb = '0 0 24 24') => `<svg class="ico" viewBox="${vb}" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">${body}</svg>`;
+
+export const ICONS = {
+  gold: S('<ellipse cx="12" cy="17" rx="8" ry="3" fill="#b8860b"/><rect x="4" y="13" width="16" height="4" fill="#d9a520"/><ellipse cx="12" cy="13" rx="8" ry="3" fill="#f5c84c"/><ellipse cx="12" cy="10" rx="7" ry="2.6" fill="#d9a520"/><rect x="5" y="7" width="14" height="3" fill="#e9b93a"/><ellipse cx="12" cy="7" rx="7" ry="2.6" fill="#ffe08a"/><path d="M10 6.2h4v1.4h-4z" fill="#c8952a"/>'),
+  wood: S('<rect x="3" y="9" width="17" height="7" rx="3.5" fill="#9c6a3c"/><ellipse cx="20" cy="12.5" rx="2.6" ry="3.5" fill="#e3b77e"/><ellipse cx="20" cy="12.5" rx="1.3" ry="1.9" fill="none" stroke="#a87444" stroke-width=".8"/><path d="M6 10.5h9M5 14h8" stroke="#7a4f2a" stroke-width="1" stroke-linecap="round"/><path d="M9 9l2-4 1 4" fill="#6fae3f"/>'),
+  stone: S('<path d="M3 17l3-7 5-3 6 2 4 6-2 4H5z" fill="#9b9a93"/><path d="M6 10l5-3 6 2-4 3z" fill="#bdbcb5"/><path d="M13 12l4-3 4 6-2 4z" fill="#7d7c76"/><path d="M3 17l3-7 7 2-1 7H5z" fill="#8b8a84" opacity=".6"/>'),
+  iron: S('<path d="M3 15l4-5h10l4 5z" fill="#aab0b8"/><path d="M3 15h18v3H3z" fill="#7c838c"/><path d="M7 10h10l-1.5 2h-7z" fill="#d6dbe1"/><path d="M5 18l2-3M19 18l-2-3" stroke="#5c636b" stroke-width=".8"/>'),
+  food: S('<circle cx="9" cy="14" r="3.6" fill="#d23a4a"/><circle cx="15" cy="14.5" r="3.3" fill="#b82e3e"/><circle cx="12" cy="9.6" r="3.2" fill="#e04b5b"/><path d="M12 6.5c1-2 3-3 5-3-1 2-2.5 3-5 3z" fill="#5ea83f"/><circle cx="8" cy="13" r=".9" fill="#ff9aa5"/>'),
+  pop: S('<circle cx="12" cy="7" r="3.5" fill="#f1d3b3"/><path d="M5 21c0-5 3-8 7-8s7 3 7 8z" fill="#5b8bd9"/><path d="M9 14l3 3 3-3" fill="#3f6bb5"/>'),
+  online: S('<circle cx="8" cy="8" r="3" fill="currentColor"/><circle cx="16.5" cy="8.5" r="2.6" fill="currentColor" opacity=".7"/><path d="M2 19c0-4 2.6-6.5 6-6.5s6 2.5 6 6.5z" fill="currentColor"/><path d="M13 19c.3-3.3 1.5-5.6 3.5-5.6 2.6 0 5 2 5 5.6z" fill="currentColor" opacity=".7"/>'),
+  trade: S('<path d="M12 3v17M6 20h12" stroke="currentColor" stroke-width="2" stroke-linecap="round"/><path d="M4 6h16" stroke="currentColor" stroke-width="2" stroke-linecap="round"/><path d="M6 6l-3 7h6zM18 6l-3 7h6z" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/><path d="M3 13a3 2 0 006 0zM15 13a3 2 0 006 0z" fill="currentColor"/>'),
+  trophy: S('<path d="M7 3h10v5a5 5 0 01-10 0z" fill="currentColor"/><path d="M7 5H4a3 3 0 003 4M17 5h3a3 3 0 01-3 4" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M10 13h4v3h-4z" fill="currentColor"/><path d="M7 20h10v-2a2 2 0 00-2-2H9a2 2 0 00-2 2z" fill="currentColor"/>'),
+  units: S('<path d="M12 2l7 3v6c0 5-3.2 8.6-7 10-3.8-1.4-7-5-7-10V5z" fill="currentColor" opacity=".25"/><circle cx="12" cy="9" r="3" fill="currentColor"/><path d="M6.5 17c1-3 3-4.5 5.5-4.5s4.5 1.5 5.5 4.5c-1.5 1.8-3.4 3-5.5 3.8-2.1-.8-4-2-5.5-3.8z" fill="currentColor"/>'),
+  gear: S('<path d="M12 8.2a3.8 3.8 0 100 7.6 3.8 3.8 0 000-7.6z" fill="none" stroke="currentColor" stroke-width="2"/><path d="M10.3 2h3.4l.5 2.6 1.9.8 2.2-1.5 2.4 2.4-1.5 2.2.8 1.9 2.6.5v3.4l-2.6.5-.8 1.9 1.5 2.2-2.4 2.4-2.2-1.5-1.9.8-.5 2.6h-3.4l-.5-2.6-1.9-.8-2.2 1.5-2.4-2.4 1.5-2.2-.8-1.9L2 13.7v-3.4l2.6-.5.8-1.9L3.9 5.7l2.4-2.4 2.2 1.5 1.9-.8z" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"/>'),
+  close: S('<path d="M6 6l12 12M18 6L6 18" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/>'),
+  stop: S('<rect x="6" y="6" width="12" height="12" rx="2" fill="currentColor"/>'),
+  home: S('<path d="M3 11l9-7 9 7" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/><path d="M6 10v10h4v-6h4v6h4V10" fill="currentColor"/>'),
+  attack: S('<path d="M4 4l9 9M4 4h4M4 4v4" stroke="currentColor" stroke-width="2" stroke-linecap="round"/><path d="M20 4l-9 9M20 4h-4M20 4v4" stroke="currentColor" stroke-width="2" stroke-linecap="round"/><path d="M8 16l-3 3M16 16l3 3M7 13l4 4M17 13l-4 4" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/>'),
+  target: S('<circle cx="12" cy="12" r="8" fill="none" stroke="currentColor" stroke-width="2"/><circle cx="12" cy="12" r="3.5" fill="none" stroke="currentColor" stroke-width="2"/><path d="M12 1v5M12 18v5M1 12h5M18 12h5" stroke="currentColor" stroke-width="2"/>'),
+  shield: S('<path d="M12 2l8 3v6c0 5.5-3.5 9.5-8 11-4.5-1.5-8-5.5-8-11V5z" fill="currentColor"/><path d="M12 5v14" stroke="rgba(0,0,0,.25)" stroke-width="2"/>'),
+  drop: S('<path d="M4 10h16l-2 10H6z" fill="currentColor"/><path d="M12 2v9M8.5 7.5L12 11l3.5-3.5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>'),
+  unequip: S('<path d="M5 19L15 9" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/><path d="M13 4c3 0 6 2 7 5l-4 1-3-3z" fill="currentColor"/><path d="M14 16l5 5M19 16l-5 5" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>'),
+  board: S('<circle cx="7" cy="18" r="3" fill="none" stroke="currentColor" stroke-width="2"/><circle cx="17" cy="18" r="3" fill="none" stroke="currentColor" stroke-width="2"/><path d="M3 14h18l-2-6H6z" fill="currentColor"/><circle cx="12" cy="4.5" r="2" fill="currentColor"/>'),
+  climb: S('<path d="M7 3v18M17 3v18M7 7h10M7 12h10M7 17h10" stroke="currentColor" stroke-width="2"/>'),
+  crew: S('<circle cx="9" cy="15" r="4" fill="currentColor"/><path d="M11 13l9-6 1 2-8 6z" fill="currentColor"/><path d="M3 20h12" stroke="currentColor" stroke-width="2"/>'),
+  build: S('<path d="M14 3l7 7-3 3-7-7z" fill="currentColor"/><path d="M12 8L3 17l4 4 9-9" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linejoin="round"/>'),
+  craft: S('<path d="M3 21l9-9" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/><path d="M10 6c2-3 6-4 10-2-3 0-5 1-6 3l3 3c2-1 3-3 3-6 2 4 1 8-2 10z" fill="currentColor"/>'),
+  squad: S('<circle cx="7" cy="8" r="2.6" fill="currentColor"/><circle cx="17" cy="8" r="2.6" fill="currentColor"/><circle cx="12" cy="6" r="3" fill="currentColor"/><path d="M2 19c0-3.5 2-5.5 5-5.5M22 19c0-3.5-2-5.5-5-5.5M6 20c0-4 2.6-6.5 6-6.5s6 2.5 6 6.5z" fill="currentColor"/>'),
+  heart: S('<path d="M12 2l5 7-5 13-5-13z" fill="#4a90d9"/><path d="M12 2l5 7h-10z" fill="#8cc4f5"/><path d="M12 22l5-13h-5z" fill="#3570b5"/>'),
+  demolish: S('<path d="M4 20h16" stroke="currentColor" stroke-width="2"/><path d="M6 20V10l6-5 6 5v10" fill="none" stroke="currentColor" stroke-width="2"/><path d="M9 11l6 6M15 11l-6 6" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/>'),
+  gateIco: S('<path d="M3 21V8l9-5 9 5v13" fill="none" stroke="currentColor" stroke-width="2"/><path d="M7 21v-9h10v9M12 12v9" stroke="currentColor" stroke-width="2" fill="none"/>'),
+  unload: S('<path d="M3 15h18l-2 5H5z" fill="currentColor"/><path d="M12 3v9M8.5 8.5L12 12l3.5-3.5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>'),
+  exit: S('<path d="M10 4H5v16h5" fill="none" stroke="currentColor" stroke-width="2"/><path d="M14 8l4 4-4 4M18 12H9" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>'),
+  check: S('<path d="M4 12l5 5L20 6" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/>'),
+  plus: S('<path d="M12 5v14M5 12h14" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/>'),
+  edit: S('<path d="M4 20l1-5L16 4l4 4L9 19z" fill="currentColor"/>'),
+  fullscreen: S('<path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5" fill="none" stroke="currentColor" stroke-width="2"/>'),
+  music: S('<path d="M9 17V5l11-2v12" fill="none" stroke="currentColor" stroke-width="2"/><circle cx="6.5" cy="17.5" r="2.8" fill="currentColor"/><circle cx="17.5" cy="15.5" r="2.8" fill="currentColor"/>'),
+  sound: S('<path d="M4 9h4l5-4v14l-5-4H4z" fill="currentColor"/><path d="M16 8a5 5 0 010 8M18.5 5.5a8.5 8.5 0 010 13" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>'),
+  info: S('<circle cx="12" cy="12" r="9" fill="none" stroke="currentColor" stroke-width="2"/><path d="M12 11v6M12 7v.5" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/>'),
+  process: S('<path d="M4 12a8 8 0 0114-5.3M20 12a8 8 0 01-14 5.3" fill="none" stroke="currentColor" stroke-width="2"/><path d="M18 3v4h-4M6 21v-4h4" fill="none" stroke="currentColor" stroke-width="2"/>'),
+  google: S('<path d="M21.6 12.2c0-.7-.1-1.4-.2-2H12v3.8h5.4a4.6 4.6 0 01-2 3v2.5h3.2c1.9-1.7 3-4.3 3-7.3z" fill="#4285F4"/><path d="M12 22c2.7 0 5-.9 6.6-2.4l-3.2-2.5c-.9.6-2 1-3.4 1-2.6 0-4.8-1.8-5.6-4.1H3.1v2.6A10 10 0 0012 22z" fill="#34A853"/><path d="M6.4 14c-.2-.6-.3-1.3-.3-2s.1-1.4.3-2V7.4H3.1a10 10 0 000 9.2z" fill="#FBBC05"/><path d="M12 5.9c1.5 0 2.8.5 3.8 1.5l2.9-2.9A10 10 0 003.1 7.4L6.4 10c.8-2.4 3-4.1 5.6-4.1z" fill="#EA4335"/>'),
+  // ---- постройки
+  iron_ore: S('<path d="M3 17l2.5-6 5-3.5 6 1.5 4.5 5-1.5 4.5H5z" fill="#6f6a64"/><path d="M5.5 11l5-3.5 6 1.5-4 3z" fill="#8a847d"/><circle cx="9" cy="14" r="1.6" fill="#c46b3a"/><circle cx="14.5" cy="12.5" r="1.3" fill="#d98a4e"/><circle cx="16" cy="16" r="1.5" fill="#b5592d"/><circle cx="11.5" cy="17" r="1" fill="#e09a5c"/>'),
+  gold_ore: S('<path d="M3 17l2.5-6 5-3.5 6 1.5 4.5 5-1.5 4.5H5z" fill="#6f6a64"/><path d="M5.5 11l5-3.5 6 1.5-4 3z" fill="#8a847d"/><path d="M8 13.5l1.6-1 1.2 1.5-1.4 1.3z" fill="#ffd34d"/><path d="M13.5 12l2-1 .8 1.8-1.9.8z" fill="#f2c24a"/><path d="M14.5 15.5l2-.6.6 1.8-2 .5z" fill="#ffe27a"/><circle cx="11" cy="17" r=".9" fill="#ffd34d"/>'),
+  coal: S('<path d="M4 16l2-6 5-3 5 1.5 4 4.5-1 5H6z" fill="#3d3b39"/><path d="M6 10l5-3 5 1.5-3.5 3z" fill="#6a6764"/><path d="M12.5 11.5L16 8.5l4 4.5-3 1.5z" fill="#2a2827"/><path d="M7.5 12.5l2 .5M13 15l2.5-.5" stroke="#6b6966" stroke-width=".8" stroke-linecap="round"/>'),
+  coins: S('<ellipse cx="9" cy="17" rx="6" ry="2.4" fill="#b8860b"/><rect x="3" y="14" width="12" height="3" fill="#d9a520"/><ellipse cx="9" cy="14" rx="6" ry="2.4" fill="#f5c84c"/><ellipse cx="15" cy="11" rx="6" ry="2.4" fill="#8a8f96"/><rect x="9" y="8" width="12" height="3" fill="#aab0b8"/><ellipse cx="15" cy="8" rx="6" ry="2.4" fill="#d6dbe1"/><path d="M13 7.6h4M7 13.6h4" stroke="#7c838c" stroke-width=".8" stroke-linecap="round"/>'),
+  heal: S('<path d="M12 21s-8-5.2-8-11a4.6 4.6 0 018-3 4.6 4.6 0 018 3c0 5.8-8 11-8 11z" fill="#e0505e"/><path d="M12 9v6M9 12h6" stroke="#fff" stroke-width="2" stroke-linecap="round"/>'),
+  fire: S('<path d="M12 2c1 4 6 6 6 12a6 6 0 01-12 0c0-3 1.6-5 3-6 0 2 1 3 2 3-1-3 0-6 1-9z" fill="#f07a2a"/><path d="M12 11c.6 2 3 3 3 5.5a3 3 0 01-6 0c0-1.6 1-2.6 1.8-3 0 1 .5 1.5 1 1.5-.4-1.5-.2-3 .2-4z" fill="#ffd34d"/>'),
+  workbench: S('<path d="M2 9h20v3H2z" fill="#b07a45"/><path d="M2 9h20v1H2z" fill="#d39a5e"/><path d="M4 12h2v9H4zM18 12h2v9h-2z" fill="#7a4f2a"/><path d="M5 17h14v1.6H5z" fill="#8a5a32"/><path d="M14 4l3 3-1 1-3-3z" fill="#9aa1aa"/><path d="M13.6 7.2l-3.3 3.3" stroke="#6b4426" stroke-width="1.4" stroke-linecap="round"/><path d="M5 6h5v3H5z" fill="#8f949b"/><path d="M6.5 4.5h2V6h-2z" fill="#6b6f75"/>'),
+  furnace_basic: S('<path d="M5 21V10q0-6 7-6t7 6v11z" fill="#8e8e88"/><path d="M7 21v-6a5 5 0 0110 0v6z" fill="#3a2a22"/><path d="M8.5 21v-3.5a3.5 3.5 0 017 0V21z" fill="#f07a2a"/><path d="M10 21v-2a2 2 0 014 0v2z" fill="#ffd34d"/><path d="M6 10h12M5.5 14h2M16.5 14h2" stroke="#6f6f6a" stroke-width="1"/>'),
+  furnace_improved: S('<path d="M4 21V8h16v13z" fill="#7d7a76"/><path d="M3 7h18v2H3z" fill="#5a5754"/><path d="M15 2h3v5h-3z" fill="#5a5754"/><path d="M7 21v-6a5 5 0 0110 0v6z" fill="#2c211b"/><path d="M8.5 21v-3.5a3.5 3.5 0 017 0V21z" fill="#f07a2a"/><path d="M10 21v-2a2 2 0 014 0v2z" fill="#ffd34d"/><path d="M4 12h3M17 12h3M4 16h2M18 16h2" stroke="#a8a49e" stroke-width="1"/><path d="M6.5 10.5h11" stroke="#c9ced6" stroke-width="1.2"/>'),
+  furnace_fast: S('<path d="M7 21l1-14h8l1 14z" fill="#6a6c72"/><path d="M8 7l1-4h6l1 4z" fill="#4a4c52"/><path d="M6 11h12v1.6H6zM6.5 16h11v1.6h-11z" fill="#d9a520"/><path d="M9.5 21v-3.5a2.5 2.5 0 015 0V21z" fill="#f07a2a"/><path d="M10.7 21v-2a1.3 1.3 0 012.6 0v2z" fill="#fff0a0"/><path d="M11 3c.5-1 1.5-1 2 0" stroke="#f07a2a" stroke-width="1.2" fill="none"/><circle cx="12" cy="9" r="1.1" fill="#ffb347"/>'),
+  wh_wood: S('<path d="M2 11l10-7 10 7z" fill="#8a5a32"/><rect x="4" y="11" width="16" height="9" fill="#b07a45"/><path d="M4 14h16M4 17h16" stroke="#7a4f2a"/><rect x="10" y="14" width="4" height="6" fill="#5c3a1e"/>'),
+  wh_stone: S('<path d="M2 11l10-7 10 7z" fill="#a14b38"/><rect x="4" y="11" width="16" height="9" fill="#a6a59e"/><path d="M4 14h16M4 17h16M8 11v3M14 14v3M10 17v3" stroke="#7d7c76"/><rect x="10" y="14" width="4" height="6" fill="#5c3a1e"/>'),
+  wh_iron: S('<path d="M2 11l10-7 10 7z" fill="#6c7680"/><rect x="4" y="11" width="16" height="9" fill="#b9c0c8"/><circle cx="6" cy="13" r=".8" fill="#5a636c"/><circle cx="18" cy="13" r=".8" fill="#5a636c"/><rect x="9.5" y="13.5" width="5" height="6.5" fill="#4b545c"/>'),
+  wh_obsidian: S('<path d="M2 11l10-7 10 7z" fill="#3a1e5c"/><rect x="4" y="11" width="16" height="9" fill="#1d1329"/><path d="M4 11l8-5 8 5" stroke="#7b3fe4" stroke-width="1.2" fill="none"/><rect x="9.5" y="13.5" width="5" height="6.5" fill="#100b18"/><circle cx="12" cy="8.5" r="1.3" fill="#b589ff"/>'),
+  farm_good: S('<rect x="2" y="12" width="20" height="9" fill="#8a6a42"/><circle cx="6" cy="15" r="1.8" fill="#5fae3e"/><circle cx="11" cy="17" r="1.8" fill="#4f9a37"/><circle cx="16" cy="15" r="1.8" fill="#5fae3e"/><circle cx="7" cy="19" r="1" fill="#e0702a"/><circle cx="15" cy="19" r="1" fill="#e0702a"/><rect x="17" y="6" width="5" height="4" rx="1" fill="#9b9a93"/><path d="M17.5 6V3h4v3" stroke="#7a5232" stroke-width="1.2" fill="none"/><path d="M3 12V9M3 10h12" stroke="#8a6136" stroke-width="1.4"/>'),
+  farm_best: S('<rect x="2" y="13" width="20" height="8" fill="#7a5a38"/><path d="M4 21v-5M7 21v-5M10 21v-5" stroke="#6f9440" stroke-width="1.4"/><circle cx="4" cy="15" r="1.3" fill="#d23a4a"/><circle cx="7" cy="15" r="1.3" fill="#f2c24a"/><circle cx="10" cy="15" r="1.3" fill="#d23a4a"/><rect x="13" y="8" width="8" height="8" fill="#a14b38"/><path d="M12 9l5-5 5 5z" fill="#6b3f22"/><rect x="15.5" y="11" width="3" height="5" fill="#e9e4d8"/><path d="M2 13h20" stroke="#8b8a84" stroke-width="1.6"/>'),
+  emerald_ore: S('<path d="M3 17l2.5-6 5-3.5 6 1.5 4.5 5-1.5 4.5H5z" fill="#55524d"/><path d="M5.5 11l5-3.5 6 1.5-4 3z" fill="#77736c"/><path d="M8 15l1.5-3 1.5 3-1.5 2z" fill="#2fcf7a"/><path d="M13.5 14l1.4-2.6 1.4 2.6-1.4 1.8z" fill="#8dffbe"/>'),
+  emerald: S('<path d="M8 3h8l4 5-8 13L4 8z" fill="#21a35e"/><path d="M8 3h8l4 5H4z" fill="#5fe39b"/><path d="M12 21l-4-13h8z" fill="#2fcf7a"/><path d="M9 8l3-5 3 5" fill="none" stroke="#b9ffd8" stroke-width=".9"/>'),
+  diamond: S('<path d="M7 3h10l5 6-10 12L2 9z" fill="#5fc9d9"/><path d="M7 3h10l5 6H2z" fill="#c9f6ff"/><path d="M12 21L7.5 9h9z" fill="#8be9f5"/><path d="M7 3l5 6 5-6M2 9h20" fill="none" stroke="#eafcff" stroke-width=".9"/>'),
+  // 0.16: Флюрит — розовый кристалл-друза (острые грани); Цинубий — синяя шестигранная монета-слиток
+  fluorite: S('<path d="M12 1.5l3.2 6.5L12 22 8.8 8z" fill="#ff6fb5"/><path d="M12 1.5l3.2 6.5L12 22z" fill="#d94a92"/><path d="M5 9l2.6 2.4L7.4 21 3.6 13z" fill="#ff8cc6"/><path d="M19 9l-2.6 2.4.2 9.6 3.8-8z" fill="#c23f82"/><path d="M12 4l1.2 3.5L12 12z" fill="#ffe0f0"/><path d="M5.6 11.5l1.1 1.6-.2 3.4z" fill="#ffd2ea"/>'),
+  cinubium: S('<path d="M12 2.5l8.2 4.75v9.5L12 21.5l-8.2-4.75v-9.5z" fill="#1f5fd6"/><path d="M12 5.2l5.9 3.4v6.8L12 18.8l-5.9-3.4V8.6z" fill="#2f7dff"/><path d="M12 5.2l5.9 3.4L12 12 6.1 8.6z" fill="#7fb4ff"/><path d="M9.6 10.2h4.8M9.6 13.8h4.8M12 8.4v7.2" stroke="#d8e8ff" stroke-width="1.3" stroke-linecap="round"/>'),
+  firestone: S('<ellipse cx="12" cy="15.5" rx="7.5" ry="5.5" fill="#5a4a40"/><path d="M6 15c1-2 3-3 6-3s5 1 6 3" fill="none" stroke="#7d6a5c" stroke-width="1.2"/><path d="M12 2c3 3 5 5.5 3.5 9.2-.6 1.4-2 2.3-3.5 2.3s-3.4-1-3.8-2.8C7.8 8.5 9.6 7.6 10 5.4c.8 1 1.4 1.8 1.4 3 .9-1.8.9-4 .6-6.4z" fill="#ff7a2a"/><path d="M12 7.5c1.5 1.5 2.4 3 1.5 4.6-.4.7-1 1-1.6 1-1 0-1.8-.8-1.8-1.8 0-1 .9-1.6 1.2-2.6.3.4.6.8.6 1.3.3-.8.3-1.6.1-2.5z" fill="#ffd34d"/><circle cx="9" cy="17" r="1" fill="#ff6a2a"/><circle cx="14.5" cy="17.8" r=".8" fill="#ff9a3a"/>'),
+  boulder: S('<path d="M4 15.5C3.5 10 7 5 12.5 5S21 9 20.5 14.5 16.5 21 12 21 4.5 20 4 15.5z" fill="#8a8780"/><path d="M6 11c1.4-3.2 4-4.6 7-4.4" fill="none" stroke="#b4b1a9" stroke-width="1.6" stroke-linecap="round"/><path d="M9 15l2.5-1.5 1.5 2M15 11l1.6 1.2" fill="none" stroke="#5f5c56" stroke-width="1.1"/><path d="M5 17.5c3 2.5 9 3 14 0" fill="none" stroke="#6a6760" stroke-width="1.2"/>'),
+  forge_1: S('<path d="M4 21V11l8-5 8 5v10z" fill="#7a6a5c"/><path d="M4 11l8-5 8 5" fill="none" stroke="#5a4c40" stroke-width="1.4"/><path d="M9 21v-4.5a3 3 0 016 0V21z" fill="#2a1a12"/><path d="M10 21v-3a2 2 0 014 0v3z" fill="#ff7a2a"/><path d="M11 21v-2a1 1 0 012 0v2z" fill="#ffe08a"/><path d="M15.5 4h2.5v5l-2.5-1.5z" fill="#5a4c40"/>'),
+  forge_2: S('<path d="M4 21V11l8-5 8 5v10z" fill="#6f6f78"/><path d="M4 11l8-5 8 5" fill="none" stroke="#4a4a52" stroke-width="1.4"/><path d="M9 21v-4.5a3 3 0 016 0V21z" fill="#2a1a12"/><path d="M10 21v-3a2 2 0 014 0v3z" fill="#ff5a3a"/><path d="M11 21v-2a1 1 0 012 0v2z" fill="#ffd34d"/><path d="M15.5 4h2.5v5l-2.5-1.5z" fill="#4a4a52"/><path d="M4 13h16" stroke="#2fcf7a" stroke-width="1.2"/>'),
+  forge_3: S('<path d="M4 21V11l8-5 8 5v10z" fill="#4a4060"/><path d="M4 11l8-5 8 5" fill="none" stroke="#8be9f5" stroke-width="1.4"/><path d="M9 21v-4.5a3 3 0 016 0V21z" fill="#1a1020"/><path d="M10 21v-3a2 2 0 014 0v3z" fill="#2f7dff"/><path d="M11 21v-2a1 1 0 012 0v2z" fill="#ff8cc6"/><path d="M15.5 4h2.5v5l-2.5-1.5z" fill="#3a3050"/><circle cx="12" cy="11.5" r="1.3" fill="#8be9f5"/>'),
+  catapult: S('<path d="M3 18h18v2.5H3z" fill="#6b4a2a"/><circle cx="6" cy="20.5" r="2" fill="#4a3220"/><circle cx="18" cy="20.5" r="2" fill="#4a3220"/><path d="M8 18l3-7h2l3 7" fill="none" stroke="#7a5232" stroke-width="1.8"/><path d="M12 12L5 4" stroke="#8a6136" stroke-width="2" stroke-linecap="round"/><path d="M3.2 2.8a2.4 2.4 0 104 2.6z" fill="#5a4a40"/><circle cx="4.6" cy="4" r="1.6" fill="#ff7a2a"/>'),
+  pile: S('<path d="M2 15c2-1.2 4-1.2 6 0s4 1.2 6 0 4-1.2 6 0 2 .6 2 .6V22H2z" fill="#3f8fd6"/><path d="M9 3h6v15H9z" fill="#8a5a32"/><path d="M9 3h6v2H9z" fill="#b07a45"/><path d="M10.5 6v10M13 7v9" stroke="#6b4a2a" stroke-width=".9"/><path d="M2 17c2-1 4-1 6 0s4 1 6 0 4-1 6 0" fill="none" stroke="#a8d8ff" stroke-width="1"/>'),
+  tritonium: S('<path d="M12 2l8 4.5v9L12 22l-8-6.5v-9z" fill="#6a4bc8"/><path d="M12 2l8 4.5-8 4.5-8-4.5z" fill="#b894ff"/><path d="M12 11v11l8-6.5v-9z" fill="#4f35a0"/><circle cx="12" cy="11" r="2.2" fill="#eadcff"/>'),
+  obsidian: S('<path d="M6 19l2-9 4-7 4 7 2 9z" fill="#231238"/><path d="M12 3l4 7 2 9h-6z" fill="#3c1f63"/><path d="M9 10l3-7 3 7-3 4z" fill="#7b3fe4"/><path d="M12 5.5l1.6 4.2-1.6 2.8z" fill="#c7a0ff"/>'),
+  akuragney: S('<path d="M3 16l4-6 5-3 6 1.5 3 6.5-2.5 4.5H5.5z" fill="#7c0a24"/><path d="M7 10l5-3 6 1.5-3.5 4.5z" fill="#c81d4e"/><path d="M9 14.5l3-3.5 3 3.5-3 3z" fill="#ff3864"/><circle cx="12" cy="14" r="1.2" fill="#ffd2dc"/>'),
+  n_emerald: S('<path d="M3 19l2.5-8 5-4 6 1.5 4.5 6-1.5 4.5z" fill="#5d5b56"/><path d="M5.5 11l5-4 6 1.5-4 4z" fill="#7d7b75"/><path d="M8 15l1.6-4 1.6 4-1.6 2.5z" fill="#2fcf7a"/><path d="M13 14l2-5 2 5-2 3z" fill="#5fe39b"/>'),
+  n_diamond: S('<path d="M3 19l2.5-8 5-4 6 1.5 4.5 6-1.5 4.5z" fill="#6d6c68"/><path d="M5.5 11l5-4 6 1.5-4 4z" fill="#8f8d87"/><path d="M8 15l1.8-4.5 1.8 4.5-1.8 2.6z" fill="#8be9f5"/><path d="M13 14l2.2-5.5 2.2 5.5-2.2 3z" fill="#eafcff"/>'),
+  n_obsidian: S('<path d="M3 19l2.5-8 5-4 6 1.5 4.5 6-1.5 4.5z" fill="#1b1326"/><path d="M5.5 11l5-4 6 1.5-4 4z" fill="#2d1e40"/><path d="M8 15l1.8-5 1.8 5-1.8 2.6z" fill="#7b3fe4"/><path d="M13 14l2.2-5.5 2.2 5.5-2.2 3z" fill="#b589ff"/>'),
+  deliver: S('<path d="M5 9h11v9H5z" fill="currentColor" opacity=".55"/><path d="M7 9V6h7v3" fill="none" stroke="currentColor" stroke-width="1.6"/><path d="M14 13h7M18 10l3 3-3 3" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>'),
+  takeback: S('<path d="M4 10a7 7 0 0112.5-3.5L19 9M20 4v5h-5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/><path d="M6 13h12l-1.5 8h-9z" fill="currentColor"/>'),
+  farm: S('<rect x="2" y="12" width="20" height="9" fill="#a78a5c"/><path d="M5 12v9M9 12v9M13 12v9M17 12v9" stroke="#e8c45a" stroke-width="2"/><path d="M3 12V9M21 12V9M3 10h18" stroke="#8a6136" stroke-width="1.4"/>'),
+  wall_stone: S('<path d="M2 9h3V7h3v2h3V7h2v2h3V7h3v2h3v12H2z" fill="#a6a59e"/><path d="M2 13h20M2 17h20M7 9v4M15 9v4M11 13v4M5 17v4M17 17v4" stroke="#7d7c76"/>'),
+  wall_iron: S('<path d="M2 9h3V7h3v2h3V7h2v2h3V7h3v2h3v12H2z" fill="#aeb5bd"/><path d="M2 13h20M2 17h20" stroke="#6c757e"/><circle cx="5" cy="11" r=".9" fill="#59626b"/><circle cx="19" cy="11" r=".9" fill="#59626b"/><circle cx="12" cy="15" r=".9" fill="#59626b"/>'),
+  wall_obsidian: S('<path d="M2 9h3V7h3v2h3V7h2v2h3V7h3v2h3v12H2z" fill="#241536"/><path d="M2 13h20M2 17h20" stroke="#4b247a"/><circle cx="5" cy="11" r=".9" fill="#9c64ff"/><circle cx="19" cy="11" r=".9" fill="#9c64ff"/><circle cx="12" cy="15" r=".9" fill="#7b3fe4"/>'),
+  gate: S('<rect x="2" y="6" width="4" height="15" fill="#a6a59e"/><rect x="18" y="6" width="4" height="15" fill="#a6a59e"/><rect x="6" y="8" width="6" height="13" fill="#8a5a32"/><rect x="12" y="8" width="6" height="13" fill="#9c6a3c"/><path d="M6 12h12M6 17h12" stroke="#5c3a1e"/>'),
+  tower: S('<path d="M5 9h14l-2-5H7z" fill="#a14b38"/><rect x="7" y="9" width="10" height="12" fill="#a6a59e"/><rect x="5" y="8" width="14" height="2" fill="#8a5a32"/><rect x="10.5" y="12" width="3" height="4" fill="#3d3a35"/>'),
+  spikes: S('<path d="M3 20l3-12 3 12M9 20l3-14 3 14M15 20l3-12 3 12" fill="#b07a45" stroke="#7a4f2a" stroke-linejoin="round"/><path d="M2 17h20" stroke="#6d4a2a" stroke-width="2"/>'),
+  platform_stone: S('<rect x="2" y="7" width="20" height="4" fill="#a6a59e"/><rect x="4" y="11" width="3" height="10" fill="#8b8a84"/><rect x="17" y="11" width="3" height="10" fill="#8b8a84"/>'),
+  platform_slab_iron: S('<rect x="2" y="9" width="20" height="4" fill="#8d96a3"/><rect x="2" y="13" width="20" height="2" fill="#5f6874"/><path d="M5 11h2M11 11h2M17 11h2" stroke="#d6dde6" stroke-width="1.2"/><path d="M4 18h16" stroke="#56606b" stroke-width="1.5" stroke-dasharray="2 2"/>'),
+  medic: S('<rect x="3" y="7" width="18" height="13" rx="1.5" fill="#efe9dc" stroke="#9a8f7c"/><path d="M3 9l9-6 9 6" fill="#c9503f" stroke="#8e3328" stroke-linejoin="round"/><path d="M10 10h4v3h3v4h-3v3h-4v-3H7v-4h3z" fill="#d64235"/>'),
+  outpost: S('<path d="M8 21l1.5-9h5L16 21z" fill="#8a8d93" stroke="#5c5f66" stroke-linejoin="round"/><path d="M7 12h10v-2H7z" fill="#6b6e75"/><path d="M12 2l3 4-3 4-3-4z" fill="#62c4ff" stroke="#2f8fd0" stroke-linejoin="round"/>'),
+  mine_flag: S('<path d="M6 21V3" stroke="#6b4a2a" stroke-width="2" stroke-linecap="round"/><path d="M7 4h11l-3 4 3 4H7z" fill="#e0b13c" stroke="#a37a1d" stroke-linejoin="round"/><path d="M10 7.5l2 2 3-3" stroke="#6b4a10" stroke-width="1.4" fill="none"/>'),
+  platform_slab: S('<rect x="2" y="9" width="20" height="4" fill="#9c9a92"/><rect x="2" y="13" width="20" height="2" fill="#7d7b74"/><path d="M4 18h16" stroke="#6a6a6a" stroke-width="1.5" stroke-dasharray="2 2"/>'),
+  platform_iron: S('<rect x="2" y="7" width="20" height="4" fill="#b9c0c8"/><rect x="4" y="11" width="3" height="10" fill="#7c838c"/><rect x="17" y="11" width="3" height="10" fill="#7c838c"/><circle cx="5" cy="9" r=".8" fill="#59626b"/><circle cx="19" cy="9" r=".8" fill="#59626b"/>'),
+  ladder: S('<path d="M7 3l-2 18M17 3l2 18" stroke="#8a5a32" stroke-width="2.2"/><path d="M6.6 7h10.8M6.2 11h11.6M5.8 15h12.4M5.4 19h13.2" stroke="#b07a45" stroke-width="1.8"/>'),
+  cannon: S('<rect x="4" y="9" width="14" height="5" rx="2.5" transform="rotate(-18 11 11.5)" fill="#4b545c"/><circle cx="8" cy="17" r="3.5" fill="#8a5a32"/><circle cx="8" cy="17" r="1.2" fill="#5c3a1e"/><rect x="5" y="14" width="10" height="3" fill="#9c6a3c"/>'),
+  mine_dig: S('<path d="M2 20l5-12 5-4 5 4 5 12z" fill="#8b8a84"/><path d="M8 20v-6a4 4 0 018 0v6z" fill="#2f2a25"/><path d="M8 14h8M8 14v6M16 14v6" stroke="#8a6136" stroke-width="1.6"/>'),
+  mine_dig_2: S('<path d="M2 20l5-12 5-4 5 4 5 12z" fill="#8b8a84"/><path d="M8 20v-6a4 4 0 018 0v6z" fill="#2f2a25"/><path d="M8 14h8M8 14v6M16 14v6" stroke="#e0a52e" stroke-width="1.8"/><circle cx="12" cy="7" r="2" fill="#f5c654"/>'),
+  mine_dig_3: S('<path d="M2 20l5-12 5-4 5 4 5 12z" fill="#7c828c"/><path d="M8 20v-6a4 4 0 018 0v6z" fill="#25212a"/><path d="M8 14h8M8 14v6M16 14v6" stroke="#f5c654" stroke-width="1.9"/><path d="M12 4l2.4 3L12 10 9.6 7z" fill="#72e8ff"/>'),
+  path: S('<path d="M4 21c2-6 6-6 8-10s4-6 8-8" fill="none" stroke="#c9b48a" stroke-width="4" stroke-linecap="round"/><path d="M4 21c2-6 6-6 8-10s4-6 8-8" fill="none" stroke="#a89470" stroke-width="1" stroke-dasharray="2 3"/>'),
+  sapling_plant: S('<path d="M12 21v-9" stroke="#7a5232" stroke-width="2"/><path d="M12 13c-4 0-6-3-6-6 4 0 6 2 6 6zM12 11c0-4 2-7 6-7 0 4-2 7-6 7z" fill="#6bb548"/><path d="M6 21h12" stroke="#a78a5c" stroke-width="2"/>'),
+  cart_hand: S('<path d="M3 9h12l-1 6H4z" fill="#b07a45"/><path d="M15 10l6-3" stroke="#7a4f2a" stroke-width="1.8"/><circle cx="9" cy="17" r="3" fill="#6d4a2a"/><circle cx="9" cy="17" r="1" fill="#c9a06a"/>'),
+  ram_wood: S('<path d="M2 13h15" stroke="#7a5232" stroke-width="4" stroke-linecap="round"/><path d="M5 10.5v5M9 10.5v5M13 10.5v5" stroke="#c9a46a" stroke-width="1.2"/><path d="M17 10.5l5 2.5-5 2.5z" fill="#3a2a1c"/><path d="M5 18l1-3M9 18l1-3M13 18l1-3" stroke="#555" stroke-width="1.4" stroke-linecap="round"/>'),
+  ram_stone: S('<path d="M2 13h15" stroke="#7a5232" stroke-width="4" stroke-linecap="round"/><path d="M5 10.5v5M9 10.5v5M13 10.5v5" stroke="#c9a46a" stroke-width="1.2"/><rect x="16" y="9.5" width="6" height="7" rx="1" fill="#9b9a93" stroke="#6f6e68"/><path d="M5 18l1-3M9 18l1-3M13 18l1-3" stroke="#555" stroke-width="1.4" stroke-linecap="round"/>'),
+  ram_iron: S('<path d="M2 13h15" stroke="#7a5232" stroke-width="4" stroke-linecap="round"/><path d="M5 10.5v5M9 10.5v5M13 10.5v5" stroke="#c9a46a" stroke-width="1.2"/><path d="M16 10h4l2 3-2 3h-4z" fill="#6b7078"/><path d="M17 10c-1-3 3-4 4-1M17 16c-1 3 3 4 4 1" fill="none" stroke="#4a4f57" stroke-width="1.6"/><circle cx="20" cy="12" r=".7" fill="#ffb347"/><path d="M5 18l1-3M9 18l1-3M13 18l1-3" stroke="#555" stroke-width="1.4" stroke-linecap="round"/>'),
+  trap: S('<circle cx="12" cy="14" r="8" fill="none" stroke="#5d6168" stroke-width="2"/><path d="M5 14l2-3 2 3 2-3 2 3 2-3 2 3 2-3 1 3" fill="none" stroke="#8d939b" stroke-width="1.4"/><circle cx="12" cy="14" r="2" fill="#8d939b"/><path d="M20 14c2 1 2 4 0 6" stroke="#8d939b" stroke-width="1.2" fill="none"/>'),
+  trophy_flag: S('<path d="M6 21V3" stroke="#5c3a1e" stroke-width="2"/><path d="M7 4h11l-1 3 1 2-2 2 1 2H7z" fill="#c0392b"/><path d="M9 6l3 4M14 6l-2 5" stroke="#5a1a14" stroke-width="1"/><rect x="3" y="19" width="7" height="3" fill="#8f8e87"/>'),
+  trophy_skull: S('<path d="M12 4c-4 0-6 3-6 6 0 2 1 3 2 4v2h8v-2c1-1 2-2 2-4 0-3-2-6-6-6z" fill="#e8e0c8"/><circle cx="9.5" cy="10" r="1.6" fill="#c0392b"/><circle cx="14.5" cy="10" r="1.6" fill="#c0392b"/><path d="M10 16v2M12 16v2M14 16v2" stroke="#8a826c" stroke-width="1"/><rect x="11" y="18" width="2" height="4" fill="#6b4a2a"/>'),
+  trophy_shield: S('<path d="M12 3l7 3v5c0 5-3 8-7 10-4-2-7-5-7-10V6z" fill="#c0392b" stroke="#6b7078" stroke-width="1.5"/><path d="M13 5l-2 6 2 2-2 6" stroke="#2a2a2a" stroke-width="1.4" fill="none"/><circle cx="12" cy="11" r="1.6" fill="#d4a84a"/>'),
+  trophy_banner: S('<path d="M5 3h14" stroke="#4a3018" stroke-width="2"/><path d="M12 3v19" stroke="#4a3018" stroke-width="1.6"/><path d="M6 4h12v12l-3-2-3 2-3-2-3 2z" fill="#c0392b"/><path d="M12 7l2 3-2 3-2-3z" fill="#5b6b7d"/><rect x="6" y="4" width="12" height="1.5" fill="#d4a84a"/>'),
+  monument: S('<path d="M12 2l3 5-3 5-3-5z" fill="#d9c06a"/><rect x="9" y="12" width="6" height="6" fill="#8f8e87"/><rect x="4" y="18" width="16" height="3" fill="#b1afa7"/><path d="M3 18V10M21 18V10" stroke="#9b9a93" stroke-width="2"/>'),
+  shard: S('<path d="M12 2l5 8-5 12-5-12z" fill="#4a90d9"/><path d="M12 2l5 8h-10z" fill="#8cc4f5"/>'),
+  cart_ox: S('<rect x="2" y="9" width="12" height="5" fill="#b07a45"/><circle cx="5" cy="17" r="3" fill="#6d4a2a"/><circle cx="11" cy="17" r="3" fill="#6d4a2a"/><path d="M14 11h3" stroke="#7a4f2a" stroke-width="2"/><rect x="16" y="8" width="6" height="5" rx="2" fill="#8c6a4a"/><path d="M17 8l-1-2M21 8l1-2" stroke="#e9e4d8" stroke-width="1.2"/>'),
+  wagon: S('<path d="M2 12V8a6 4 0 0112 0v4z" fill="#efe3c6"/><rect x="2" y="12" width="12" height="3" fill="#9c6a3c"/><circle cx="5" cy="18" r="2.6" fill="#6d4a2a"/><circle cx="11" cy="18" r="2.6" fill="#6d4a2a"/><path d="M14 13h3" stroke="#7a4f2a" stroke-width="2"/><path d="M17 15v-5l3-2 2 1-2 2v4z" fill="#7a5232"/>'),
+  chariot: S('<path d="M3 9h7l1 6H4z" fill="#d9a520"/><circle cx="7" cy="17" r="3.4" fill="#6d4a2a"/><circle cx="7" cy="17" r="1.1" fill="#f5c84c"/><path d="M11 13h4" stroke="#7a4f2a" stroke-width="2"/><path d="M15 15v-5l3-3 3 1-2 3v4z" fill="#5e3f28"/>'),
+  coach: S('<rect x="2" y="6" width="12" height="9" rx="2" fill="#7b2f3a"/><rect x="4" y="8" width="3.5" height="3.5" fill="#f3e3c3"/><rect x="8.5" y="8" width="3.5" height="3.5" fill="#f3e3c3"/><path d="M2 6h12" stroke="#f2c24a" stroke-width="1.4"/><circle cx="5" cy="18" r="2.6" fill="#6d4a2a"/><circle cx="11" cy="18" r="2.6" fill="#6d4a2a"/><path d="M17 15v-5l3-2 2 1-2 2v4z" fill="#f4f4f4"/>'),
+  // ---- предметы
+  pickaxe: (c) => S(`<path d="M6 20L16 8" stroke="#8a5a32" stroke-width="2.4" stroke-linecap="round"/><path d="M8 5c4-2 9-1 12 3-3-1-6-1-8 1z" fill="${c}"/><path d="M8 5c-2 1-3 3-3 5l3-2z" fill="${c}"/>`),
+  axe: (c) => S(`<path d="M7 21L17 5" stroke="#8a5a32" stroke-width="2.4" stroke-linecap="round"/><path d="M13 6c3-2 6-1 8 1l-4 6c-2-1-4-3-4-7z" fill="${c}"/>`),
+  sword: (c) => S(`<path d="M14 3h7v7L10 21l-3-3z" fill="${c}"/><path d="M4 14l6 6" stroke="#5c3a1e" stroke-width="2.4" stroke-linecap="round"/><path d="M3 21l3-3" stroke="#8a5a32" stroke-width="2.4" stroke-linecap="round"/>`),
+  bow: (c) => S(`<path d="M8 2.2C17.6 5 17.6 19 8 21.8" fill="none" stroke="#3b2a1a" stroke-width="3.6" stroke-linecap="round"/><path d="M8 2.2C17.6 5 17.6 19 8 21.8" fill="none" stroke="${c}" stroke-width="2.2" stroke-linecap="round"/><rect x="13.6" y="10" width="2.6" height="4" rx="0.8" fill="#4a2f1a"/><path d="M8 2.2V21.8" stroke="#efe9d8" stroke-width="0.9"/><path d="M3.2 12H19.4" stroke="#9a6a3c" stroke-width="1.5" stroke-linecap="round"/><path d="M22.4 12l-3.4-2.1v4.2z" fill="#c9ced6" stroke="#6d737c" stroke-width="0.5"/><path d="M5.6 12L3.2 9.6H1.6l2 2.4-2 2.4h1.6z" fill="#e05a4a"/>`),
+  armor: (c) => S(`<path d="M7 3h10l4 4-3 3v11H6V10L3 7z" fill="${c}"/><path d="M9 3c0 2 1.3 3 3 3s3-1 3-3" fill="none" stroke="rgba(0,0,0,.3)" stroke-width="1.5"/><path d="M6 13h12" stroke="rgba(0,0,0,.25)" stroke-width="1.5"/>`),
+  pack: (c) => S(`<rect x="5" y="6" width="14" height="15" rx="3" fill="${c}"/><path d="M8 6V4h8v2" fill="none" stroke="#5c3a1e" stroke-width="1.6"/><rect x="7" y="9" width="10" height="4" rx="1.5" fill="rgba(0,0,0,.2)"/><rect x="11" y="11" width="2" height="2" fill="#f2c24a"/>`),
+  sapling: S('<path d="M12 21v-9" stroke="#7a5232" stroke-width="2"/><path d="M12 13c-4 0-6-3-6-6 4 0 6 2 6 6zM12 11c0-4 2-7 6-7 0 4-2 7-6 7z" fill="#6bb548"/><path d="M8 21h8l-1-3H9z" fill="#a14b38"/>'),
+  gunpowder: S('<path d="M7 7h10l2 13H5z" fill="#3d3a35"/><path d="M8 4h8v3H8z" fill="#8a5a32"/><path d="M12 4c0-2 2-3 3-2" stroke="#e8a33d" stroke-width="1.4" fill="none"/><circle cx="12" cy="14" r="2.5" fill="#d9534f"/>'),
+  hand: S('<path d="M7 11V5a1.5 1.5 0 013 0v5V3.5a1.5 1.5 0 013 0V10V4.5a1.5 1.5 0 013 0V12l1-2a1.5 1.5 0 012.6 1.4L17 17a5 5 0 01-5 4h-1a5 5 0 01-5-5v-5a1.5 1.5 0 011-1.4z" fill="currentColor"/>'),
+  // ---- 0.15
+  bandage: S('<rect x="3" y="8" width="18" height="8" rx="4" fill="#f3ead8" transform="rotate(-35 12 12)"/><rect x="9" y="8" width="6" height="8" fill="#e2d6bd" transform="rotate(-35 12 12)"/><path d="M12 9.2v5.6M9.2 12h5.6" stroke="#d9534f" stroke-width="2" transform="rotate(-35 12 12)"/>'),
+  slippers: S('<path d="M4 15c0-4 2-9 5-9s3 4 3 8-1 7-4 7-4-3-4-6z" fill="#d8b26a"/><path d="M13 13c0-4 2-9 4.5-9S21 8 21 12s-1 6-3.8 6-4.2-2-4.2-5z" fill="#c9a25a"/><path d="M5 11h6M5 14h6M5 17h6M14 9h6M14 12h6M14 15h6" stroke="#a57f3c" stroke-width="1"/><path d="M5.5 10c1-2 4-2 5 0M14.5 8c1-2 4-2 5 0" stroke="#7a5232" stroke-width="1.8" fill="none"/>'),
+  wtrophy: S('<path d="M7 3h10v5a5 5 0 01-10 0z" fill="#f5c84c"/><path d="M7 5H4c0 3 1.5 5 4 5M17 5h3c0 3-1.5 5-4 5" fill="none" stroke="#c8952a" stroke-width="1.6"/><path d="M11 13h2v4h-2z" fill="#c8952a"/><path d="M7 21h10l-1-4H8z" fill="#8a5a32"/><path d="M12 4.5l1 2 2.2.3-1.6 1.5.4 2.2-2-1.1-2 1.1.4-2.2-1.6-1.5 2.2-.3z" fill="#fff6c8"/>'),
+  wtrophy2: S('<path d="M7 3h10v5a5 5 0 01-10 0z" fill="#d9dde3"/><path d="M7 5H4c0 3 1.5 5 4 5M17 5h3c0 3-1.5 5-4 5" fill="none" stroke="#9aa1aa" stroke-width="1.6"/><path d="M11 13h2v4h-2z" fill="#9aa1aa"/><path d="M7 21h10l-1-4H8z" fill="#8a5a32"/><path d="M12 4.5l1 2 2.2.3-1.6 1.5.4 2.2-2-1.1-2 1.1.4-2.2-1.6-1.5 2.2-.3z" fill="#ffffff"/>'),
+  wtrophy3: S('<path d="M7 3h10v5a5 5 0 01-10 0z" fill="#d08a4a"/><path d="M7 5H4c0 3 1.5 5 4 5M17 5h3c0 3-1.5 5-4 5" fill="none" stroke="#9a5a2a" stroke-width="1.6"/><path d="M11 13h2v4h-2z" fill="#9a5a2a"/><path d="M7 21h10l-1-4H8z" fill="#8a5a32"/><path d="M12 4.5l1 2 2.2.3-1.6 1.5.4 2.2-2-1.1-2 1.1.4-2.2-1.6-1.5 2.2-.3z" fill="#ffe2c4"/>'),
+  boss: S('<path d="M5 3l3 4h8l3-4v7c0 6-3 11-7 11S5 16 5 10z" fill="#8f8b80"/><path d="M8 11l3 1.5L8 14zM16 11l-3 1.5 3 1.5z" fill="#ffa040"/><path d="M9 17h6l-1 2h-4z" fill="#3a3a3a"/>'),
+  formation: S('<circle cx="6" cy="7" r="2.2" fill="currentColor"/><circle cx="12" cy="7" r="2.2" fill="currentColor"/><circle cx="18" cy="7" r="2.2" fill="currentColor"/><circle cx="9" cy="14" r="2.2" fill="currentColor"/><circle cx="15" cy="14" r="2.2" fill="currentColor"/><path d="M4 20h16" stroke="currentColor" stroke-width="2" stroke-dasharray="2 2"/>'),
+  ach_lord: S('<path d="M3 18l2-11 4 5 3-7 3 7 4-5 2 11z" fill="#f5c84c" stroke="#b8860b" stroke-width=".8"/><path d="M3 18h18v3H3z" fill="#c8952a"/><circle cx="12" cy="14" r="1.6" fill="#d9534f"/>'),
+  ach_hunter: S('<path d="M4 5l4 4h8l4-4v8l-3 6H7l-3-6z" fill="#7d7f84"/><path d="M8 12h2v1.5H8zM14 12h2v1.5h-2z" fill="#ffd24a"/><path d="M10 16h4l-2 2z" fill="#222"/>'),
+  ach_fisher: S('<path d="M3 12c4-5 10-5 14 0-4 5-10 5-14 0z" fill="#5fa8d3"/><path d="M17 12l4-4v8z" fill="#3b7dd8"/><circle cx="7" cy="11" r="1" fill="#14365e"/>'),
+  ach_medic: S('<rect x="4" y="4" width="16" height="16" rx="3" fill="#f3ead8"/><path d="M12 7v10M7 12h10" stroke="#d9534f" stroke-width="3.2"/>'),
+  ach_trophy: S('<path d="M7 3h10v5a5 5 0 01-10 0z" fill="#f5c84c"/><path d="M11 13h2v4h-2z" fill="#c8952a"/><path d="M7 21h10l-1-4H8z" fill="#8a5a32"/>'),
+  ach_slayer: S('<path d="M5 3l3 4h8l3-4v7c0 6-3 11-7 11S5 16 5 10z" fill="#8f8b80"/><path d="M8 11l3 1.5L8 14zM16 11l-3 1.5 3 1.5z" fill="#ffa040"/><path d="M3 21L21 3" stroke="#c9ced6" stroke-width="2.4" stroke-linecap="round"/>'),
+  ach_veteran: S('<path d="M12 2l8 3v6c0 5.5-3.5 9.5-8 11-4.5-1.5-8-5.5-8-11V5z" fill="#3b7dd8"/><path d="M12 6l1.8 3.6 4 .6-2.9 2.8.7 4L12 15.1 8.4 17l.7-4-2.9-2.8 4-.6z" fill="#f5c84c"/>'),
+  ach_emperor: S('<path d="M4 20l4-10 4 4 4-4 4 10z" fill="#4b247a" stroke="#b589ff" stroke-width="1"/><path d="M12 3l2.2 4.5L12 12 9.8 7.5z" fill="#c7a0ff"/>'),
+  ach_legend: S('<path d="M3 18l2-11 4 4 3-7 3 7 4-4 2 11z" fill="#ff2b55" stroke="#ffd24a" stroke-width=".9"/><rect x="3" y="18" width="18" height="3" fill="#ffd24a"/>'),
+  // ---- достижения
+  ach_founder: S('<path d="M12 2l5 7-5 13-5-13z" fill="#4a90d9"/><path d="M12 2l5 7H7z" fill="#a8d4fa"/><path d="M3 22h18" stroke="#f2c24a" stroke-width="2"/><path d="M5 20l2-4h10l2 4z" fill="#a6a59e"/>'),
+  ach_lumberjack: S('<path d="M12 2l6 9h-3l4 6H5l4-6H6z" fill="#3a8a52"/><rect x="11" y="17" width="2" height="5" fill="#7a5232"/><path d="M17 13l5 5-2 2-5-5z" fill="#c9ced6"/>'),
+  ach_miner: S('<path d="M4 20l5-9h6l5 9z" fill="#8b8a84"/><path d="M9 14l2-2 2 3-2 2z" fill="#f1c34a"/><path d="M13 17l2-1 1 2-2 1z" fill="#c06a3a"/><path d="M5 4l10 7M8 3c3-1 6 0 8 2" stroke="#c9ced6" stroke-width="2" fill="none"/>'),
+  ach_artisan: S('<path d="M3 18h18v3H3z" fill="#5c636b"/><path d="M6 18l2-6h8l2 6z" fill="#7c838c"/><path d="M14 3l6 6-2 2-6-6z" fill="#8a5a32"/><path d="M12 5l-3 3 2 2 3-3z" fill="#c9ced6"/><circle cx="18" cy="14" r="1.2" fill="#e8a33d"/>'),
+  ach_driver: S('<circle cx="6" cy="17" r="4" fill="none" stroke="#7a5232" stroke-width="2"/><circle cx="18" cy="17" r="4" fill="none" stroke="#7a5232" stroke-width="2"/><path d="M6 17l3-8h8l1 8" fill="none" stroke="#b07a45" stroke-width="2"/><path d="M6 13v8M2 17h8M18 13v8M14 17h8" stroke="#7a5232" stroke-width="1"/>'),
+  ach_merchant: S('<circle cx="9" cy="14" r="6" fill="#f5c84c"/><circle cx="9" cy="14" r="4" fill="none" stroke="#c8952a" stroke-width="1.2"/><circle cx="16" cy="9" r="6" fill="#ffe08a"/><circle cx="16" cy="9" r="4" fill="none" stroke="#d9a520" stroke-width="1.2"/>'),
+  ach_warrior: S('<path d="M4 4l10 10M4 4h4M4 4v4" stroke="#c9ced6" stroke-width="2.4" stroke-linecap="round"/><path d="M20 4L10 14M20 4h-4M20 4v4" stroke="#f2c24a" stroke-width="2.4" stroke-linecap="round"/><path d="M12 13l-3 3 3 6 3-6z" fill="#d9534f"/>'),
+  ach_survivor: S('<path d="M12 2l8 3v6c0 5.5-3.5 9.5-8 11-4.5-1.5-8-5.5-8-11V5z" fill="#5cb85c"/><path d="M12 6v6l4 2" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round"/>'),
+  n_oak: S('<rect x="10.5" y="13" width="3" height="9" fill="#7a5232"/><circle cx="12" cy="9" r="6.5" fill="#5ea83f"/><circle cx="8" cy="11" r="4" fill="#4f9a37"/><circle cx="16" cy="11" r="4" fill="#6bb548"/>'),
+  n_pine: S('<rect x="10.8" y="17" width="2.4" height="5" fill="#7a5232"/><path d="M12 2l5 7h-3l4.5 5h-3l4 4H4.5l4-4h-3L10 9H7z" fill="#2f7a4a"/><path d="M12 2l5 7h-5zM12 9h2.5l4 5H12zM12 14h3.5l4 4H12z" fill="#3a8a52"/>'),
+  n_birch: S('<rect x="10.8" y="11" width="2.4" height="11" fill="#e9e4d8"/><path d="M10.8 14h1.4M11.8 17h1.4M10.8 19.5h1.2" stroke="#4a4540" stroke-width="1"/><ellipse cx="12" cy="8" rx="5" ry="6.3" fill="#9ccc4a"/><ellipse cx="13.5" cy="7" rx="2.5" ry="4" fill="#b2d65a"/>'),
+  n_ancient: S('<path d="M9 22l1-9h4l1 9z" fill="#5e3f28"/><path d="M7 22l3-4M17 22l-3-4" stroke="#5e3f28" stroke-width="1.6"/><circle cx="12" cy="8" r="6" fill="#3f8a3a"/><circle cx="6.5" cy="10.5" r="4.2" fill="#4a9a3f"/><circle cx="17.5" cy="10.5" r="4.2" fill="#3a7f36"/><circle cx="12" cy="4.5" r="3.5" fill="#4a9a3f"/>'),
+  n_rock: S('<path d="M3 19l2.5-8 5-4 6 1.5 4.5 6-1.5 4.5z" fill="#8b8a84"/><path d="M5.5 11l5-4 6 1.5-4 4z" fill="#b5b3ab"/><path d="M12.5 12.5l4-4 4.5 6-1.5 4.5z" fill="#6f6e69"/>'),
+  n_iron: S('<path d="M3 19l2.5-8 5-4 6 1.5 4.5 6-1.5 4.5z" fill="#7d7c76"/><path d="M5.5 11l5-4 6 1.5-4 4z" fill="#a6a59e"/><path d="M8 13l2-1 1 2-2 1zM14 15l2.5-1 .8 2-2.3 1zM11 9l1.6-.6.6 1.4-1.6.6z" fill="#c06a3a"/>'),
+  n_gold: S('<path d="M3 19l2.5-8 5-4 6 1.5 4.5 6-1.5 4.5z" fill="#7d7c76"/><path d="M5.5 11l5-4 6 1.5-4 4z" fill="#a6a59e"/><path d="M8 13l2-1 1 2-2 1zM14 15l2.5-1 .8 2-2.3 1zM11 9l1.6-.6.6 1.4-1.6.6z" fill="#f1c34a"/>'),
+  n_bush: S('<circle cx="8" cy="15" r="5" fill="#4f9a3c"/><circle cx="15.5" cy="14.5" r="5.5" fill="#438a33"/><circle cx="12" cy="10" r="5" fill="#5aa845"/><circle cx="9" cy="10" r="1.3" fill="#d23a4a"/><circle cx="15" cy="11" r="1.3" fill="#d23a4a"/><circle cx="12" cy="15.5" r="1.3" fill="#d23a4a"/><circle cx="17.5" cy="16" r="1.2" fill="#d23a4a"/>'),
+  n_wolf: S('<path d="M4 4l4 5h8l4-5 1 9-3 5-6 4-6-4-3-5z" fill="#8f949b"/><path d="M8 13l4 7 4-7-4 1z" fill="#d7d9dc"/><circle cx="9" cy="11.5" r="1.2" fill="#f2c24a"/><circle cx="15" cy="11.5" r="1.2" fill="#f2c24a"/><path d="M11 17h2l-1 1.4z" fill="#2b2b2b"/>'),
+  n_loot: S('<path d="M7 8h10l3 12H4z" fill="#b07a45"/><path d="M9 8c0-3 1.5-5 3-5s3 2 3 5" fill="none" stroke="#7a4f2a" stroke-width="1.6"/><path d="M6 12h12" stroke="#7a4f2a" stroke-width="1.4"/><circle cx="12" cy="15.5" r="2.2" fill="#f2c24a"/>'),
+  multi: S('<rect x="3" y="3" width="18" height="18" rx="2" fill="none" stroke="currentColor" stroke-width="1.8" stroke-dasharray="3 2.5"/><circle cx="9" cy="10" r="2.6" fill="currentColor"/><circle cx="15.5" cy="14.5" r="2.6" fill="currentColor"/>'),
+  gate_iron: S('<rect x="2" y="5" width="4" height="16" fill="#8f969e"/><rect x="18" y="5" width="4" height="16" fill="#8f969e"/><rect x="6" y="7" width="12" height="14" fill="#5c636b"/><path d="M9 7v14M12 7v14M15 7v14M6 11h12M6 16h12" stroke="#b9c0c8" stroke-width="1.2"/><circle cx="12" cy="13.5" r="1.2" fill="#d6dbe1"/>'),
+  gate_obsidian: S('<rect x="2" y="5" width="4" height="16" fill="#2b1942"/><rect x="18" y="5" width="4" height="16" fill="#2b1942"/><rect x="6" y="7" width="12" height="14" fill="#160e22"/><path d="M9 7v14M12 7v14M15 7v14M6 11h12M6 16h12" stroke="#7b3fe4" stroke-width="1.2"/><circle cx="12" cy="13.5" r="1.3" fill="#c7a0ff"/>'),
+  mtn_ladder: S('<path d="M2 21L12 4l10 17z" fill="#8a8f98"/><path d="M12 4l3 5-2-1-1 2-1-2-2 1z" fill="#eef2f6"/><path d="M6 21l7-12M10 21l7-12" stroke="#9c6a3c" stroke-width="1.5"/><path d="M7 19.3h4M8.2 17.2h4M9.4 15.1h4M10.6 13h4M11.8 10.9h4" stroke="#c89558" stroke-width="1.2"/>'),
+  bridge: S('<path d="M2 14h20v3H2z" fill="#9c6a3c"/><path d="M2 14q10-8 20 0" fill="none" stroke="#7a4f2a" stroke-width="1.6"/><path d="M6 14v-3M10 14v-4.5M14 14v-4.5M18 14v-3" stroke="#7a4f2a" stroke-width="1.2"/><path d="M1 20q3-2 6 0t6 0 6 0 5 0" fill="none" stroke="#4aa3df" stroke-width="1.6"/>'),
+  rod: (c) => S(`<path d="M4 21L18 3" stroke="${c}" stroke-width="2.2" stroke-linecap="round"/><path d="M18 3q3 6 1 13" fill="none" stroke="#e9e9e9" stroke-width=".8"/><path d="M19 16q1.5 2 0 3.5-1.5 0-1.5-1.5" fill="none" stroke="#c9ced6" stroke-width="1.1"/><circle cx="7" cy="17" r="1.6" fill="#5c636b"/>`),
+  fish: S('<path d="M3 12q6-7 13 0-7 7-13 0z" fill="#5fa8d9"/><path d="M16 12l5-4v8z" fill="#3f86b8"/><circle cx="7" cy="11" r="1" fill="#fff"/>'),
+  trash: S('<path d="M5 7h14l-1.2 14H6.2z" fill="currentColor" opacity=".55"/><path d="M3 7h18M9 7V4h6v3M10 11v7M14 11v7" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/>'),
+  grip: S('<g fill="currentColor"><circle cx="9" cy="6" r="1.6"/><circle cx="15" cy="6" r="1.6"/><circle cx="9" cy="12" r="1.6"/><circle cx="15" cy="12" r="1.6"/><circle cx="9" cy="18" r="1.6"/><circle cx="15" cy="18" r="1.6"/></g>'),
+  save: S('<path d="M4 3h13l3 3v15H4z" fill="currentColor" opacity=".5"/><path d="M7 3h9v6H7zM7 14h10v7H7z" fill="none" stroke="currentColor" stroke-width="1.6"/>'),
+  best: S('<path d="M12 2l3 6.5 7 .8-5.2 4.8 1.5 7L12 17.5 5.7 21l1.5-7L2 9.3l7-.8z" fill="#f5c84c" stroke="#b8860b" stroke-width=".8"/>'),
+  ping: S('<circle cx="12" cy="10" r="3" fill="currentColor"/><path d="M12 22s7-6.5 7-12a7 7 0 00-14 0c0 5.5 7 12 7 12z" fill="none" stroke="currentColor" stroke-width="2"/>'),
+  chat: S('<path d="M4 5h16a2 2 0 012 2v9a2 2 0 01-2 2H9l-5 3v-3H4a2 2 0 01-2-2V7a2 2 0 012-2z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/><path d="M7 10h10M7 14h6" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>'),
+  allies: S('<circle cx="8" cy="7.5" r="2.8" fill="currentColor"/><circle cx="16" cy="7.5" r="2.8" fill="currentColor"/><path d="M2.5 19c0-3.5 2.4-5.5 5.5-5.5 1.7 0 3.1.6 4 1.6.9-1 2.3-1.6 4-1.6 3.1 0 5.5 2 5.5 5.5z" fill="currentColor" opacity=".85"/>')
+};
+
+// снимок исходных SVG (для холста подписей) и объёмные иконки предметов
+export const ICONS_SVG = Object.assign({}, ICONS);
+export const ITEM_IMG = {};
+const COST_ORDER = ['gold', 'wood', 'stone', 'iron', 'food', 'iron_ore', 'gold_ore', 'emerald_ore', 'coal', 'emerald', 'diamond', 'obsidian', 'gunpowder', 'tritonium', 'fluorite', 'cinubium', 'akuragney', 'firestone', 'boulder'];
+const MAT_HEX = { wood: '#b07a45', stone: '#9b9a93', iron: '#c9ced6', gold: '#f2c24a', emerald: '#2fcf7a', diamond: '#8be9f5', obsidian: '#7b3fe4', tritonium: '#9b6bff', fluorite: '#ff6fb5', cinubium: '#2f7dff', akuragney: '#ff1744' };
+const PACK_HEX = ['#9c6a3c', '#8a5a32', '#7a4a2a', '#6b3f22', '#6a4bc8', '#e0569e', '#2f6fe0', '#4b247a', '#b3123b'];
+
+export function itemIcon(id, ITEMS) {
+  const it = ITEMS[id];
+  if (!it) return ICONS.hand;
+  if (ITEM_IMG[id]) return ITEM_IMG[id];
+  const c = MAT_HEX[it.mat] || '#b07a45';
+  switch (it.kind) {
+    case 'pickaxe': return ICONS.pickaxe(c);
+    case 'axe': return ICONS.axe(c);
+    case 'sword': return ICONS.sword(c);
+    case 'bow': return ICONS.bow(c);
+    case 'rod': return ICONS.rod(c);
+    case 'armor': return ICONS.armor(c);
+    case 'pack': return ICONS.pack(PACK_HEX[(it.tier || 1) - 1]);
+    case 'sapling': return ICONS.sapling;
+    case 'gunpowder': return ICONS.gunpowder;
+    case 'bandage': return ICONS.bandage;
+    case 'feet': return ICONS.slippers;
+  }
+  return ICONS.hand;
+}
+
+// Стоимость только через те же SVG-иконки ресурсов, что и в HUD
+export function costHTML(cost, have) {
+  let s = '<span class="cost">';
+  for (const k of COST_ORDER) {
+    if (!cost[k]) continue;
+    const lack = have && (have[k] || 0) < cost[k];
+    s += `<span class="cost-item${lack ? ' lack' : ''}">${ICONS[k]}<b>${cost[k]}</b></span>`;
+  }
+  return s + '</span>';
+}
+// HUD page logic embedded into the generated hud.html by make-hud-page.mjs.
+// It runs in the SAME ES module as the inlined public/shared/data.js and
+// public/js/icons.js, so BASE_RES / RES_ORDER / RES_INFO / ICONS are module
+// locals here. This is a port of the state-driven parts of public/js/hud.js:
+// resBar (buildRes/updateRes/resHelp), topRight icons, tab switching, panel
+// toggle, toasts, netStat and the squad tab for the units pushed by Unity.
+// Everything else (chat, market, craft, buildings modals) needs game systems
+// the prototype does not have yet - those tabs show an honest placeholder.
+const $ = (id) => document.getElementById(id);
+const esc = (s) => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+// hud.js fmt()
+const fmt = (n) => { n = Math.floor(n || 0); return n >= 100000 ? (n / 1000).toFixed(0) + 'k' : n >= 10000 ? (n / 1000).toFixed(1) + 'k' : String(n); };
+// hud.js stName
+const ST_NAMES = ['стоит', 'идёт', 'рубит', 'добывает', 'собирает', 'строит', 'сражается', 'стреляет', 'у пушки', 'в повозке', 'копает', 'поднимается', 'рыбачит'];
+
+const hud = {
+  tab: 'squad', resEls: {}, resMoreEl: null, dirty: true,
+  st: { session: '', status: '', error: '', units: 0, sel: [], fps: 0, me: null, unitRows: [], squads: [] },
+  lastRes: {},
+};
+
+function post(message) { if (hud.queue.length < 64) hud.queue.push(message); }
+
+// ---- ресурсы (верх-лево): порт hud.js buildRes/updateRes -------------------
+function buildRes() {
+  const bar = $('resBar');
+  bar.innerHTML = '';
+  hud.resEls = {};
+  for (const k of [...BASE_RES, 'pop']) {
+    const d = document.createElement('div');
+    d.className = 'res'; d.dataset.res = k;
+    d.innerHTML = '<span class="ri">' + ICONS[k] + '</span><b>0</b>';
+    d.onclick = (e) => { e.stopPropagation(); resHelp(k, d); };
+    bar.appendChild(d);
+    hud.resEls[k] = d.querySelector('b');
+  }
+  const all = document.createElement('div');
+  all.className = 'res resAll'; all.title = 'Все валюты: руда, уголь, склады';
+  all.innerHTML = '<span class="ri">' + ICONS.coins + '</span><b>Все</b><span class="resMore"></span>';
+  all.onclick = (e) => { e.stopPropagation(); setTab('res'); };
+  bar.appendChild(all);
+  hud.resMoreEl = all.querySelector('.resMore');
+}
+
+function resHelp(k, el) {
+  const info = RES_INFO[k];
+  if (!info) return;
+  const t = $('tooltip');
+  t.innerHTML = '<h4>' + ICONS[k] + esc(info.name) + '</h4><p><span class="k">Где:</span> ' + esc(info.where) + '</p><p><span class="k">Как:</span> ' + esc(info.how) + '</p><p><span class="k">Время:</span> ' + esc(info.base) + '</p>';
+  const r = el.getBoundingClientRect();
+  t.classList.remove('hidden');
+  const th = t.offsetHeight, tw = t.offsetWidth;
+  t.style.left = Math.max(8, Math.min(window.innerWidth - tw - 8, r.left)) + 'px';
+  t.style.top = (r.bottom + 8 + th > window.innerHeight ? Math.max(8, r.top - th - 8) : r.bottom + 8) + 'px';
+}
+
+function hideTip() { $('tooltip').classList.add('hidden'); }
+
+function updateRes(me) {
+  if (!me || !me.res) return;
+  let extra = 0;
+  for (const k of RES_ORDER) if (BASE_RES.indexOf(k) < 0) extra += me.res[k] || 0;
+  const ev = extra > 0 ? '+' + fmt(extra) : '';
+  if (hud.resMoreEl.textContent !== ev) hud.resMoreEl.textContent = ev;
+  for (const k of BASE_RES) {
+    const v = fmt(me.res[k]);
+    const el = hud.resEls[k];
+    if (el && el.textContent !== v) {
+      const up = (me.res[k] || 0) > (hud.lastRes[k] || 0);
+      el.textContent = v;
+      if (up) { el.parentElement.classList.add('flash'); clearTimeout(el._t); el._t = setTimeout(() => el.parentElement.classList.remove('flash'), 400); }
+    }
+    hud.lastRes[k] = me.res[k] || 0;
+  }
+  hud.resEls.pop.textContent = (me.pop || 0) + '/' + (me.popMax || 0);
+}
+
+// ---- кнопки справа и вкладки: порт hud.js bindTop/setTab/togglePanel -------
+const TAB_ICONS = { squad: 'squad', base: 'heart', build: 'build', craft: 'craft', res: 'coins' };
+
+function bindTop() {
+  const set = (id, ico) => { $(id).querySelector('.ico').innerHTML = ICONS[ico]; };
+  set('bChat', 'chat'); set('bOnline', 'online'); set('bTrade', 'trade'); set('bAch', 'trophy'); set('bUnits', 'units'); set('bSettings', 'gear');
+  $('bChat').onclick = () => toast('Чат в прототип не перенесён.', 'warn');
+  $('bOnline').onclick = () => toast('Список игроков в прототип не перенесён.', 'warn');
+  $('bTrade').onclick = () => toast('Рынок в прототип не перенесён.', 'warn');
+  $('bAch').onclick = () => toast('Достижения в прототип не перенесены.', 'warn');
+  $('bUnits').onclick = () => toast('Окно юнитов в прототип не перенесено.', 'warn');
+  $('bSettings').onclick = () => toast('Настройки в прототип не перенесены.', 'warn');
+  $('mClose').innerHTML = ICONS.close;
+  $('modal').onclick = (e) => { if (e.target.id === 'modal') closeModal(); };
+  const tabs = $('ptabs');
+  for (const b of tabs.children) {
+    if (!b.dataset.tab) continue;
+    b.querySelector('.ico').innerHTML = ICONS[TAB_ICONS[b.dataset.tab]];
+    b.onclick = () => setTab(b.dataset.tab);
+  }
+  $('pToggle').onclick = (e) => { e.stopPropagation(); togglePanel(); };
+  let collapsed = false;
+  try { collapsed = localStorage.getItem('panelCollapsed') === '1'; } catch (e) { }
+  if (collapsed) $('panel').classList.add('collapsed');
+  document.addEventListener('click', hideTip);
+}
+
+function togglePanel() {
+  const p = $('panel');
+  const c = !p.classList.contains('collapsed');
+  p.classList.toggle('collapsed', c);
+  try { localStorage.setItem('panelCollapsed', c ? '1' : '0'); } catch (e) { }
+  $('pToggle').title = c ? 'Показать панель (Tab)' : 'Скрыть панель (Tab)';
+  hud.dirty = true; render();
+}
+
+function setTab(t) {
+  const p = $('panel');
+  if (p.classList.contains('collapsed')) { p.classList.remove('collapsed'); try { localStorage.setItem('panelCollapsed', '0'); } catch (e) { } }
+  hud.tab = t;
+  for (const b of $('ptabs').children) b.classList.toggle('on', b.dataset.tab === t);
+  hud.dirty = true; render();
+}
+
+function closeModal() { $('modal').classList.add('hidden'); }
+
+// ---- уведомления: порт hud.js toast ----------------------------------------
+function toast(text, kind = 'info') {
+  const t = document.createElement('div');
+  t.className = 'toast ' + kind;
+  t.textContent = text;
+  const box = $('toasts');
+  box.appendChild(t);
+  while (box.children.length > 5) box.firstChild.remove();
+  setTimeout(() => { t.classList.add('out'); setTimeout(() => t.remove(), 450); }, kind === 'bad' ? 6500 : 4200);
+}
+
+// ---- вкладка «Отряд»: порт squadHTML для выдвинутых мостом юнитов ----------
+function unitCard(u, focus) {
+  const pct = u.m > 0 ? Math.round(u.h / u.m * 100) : 0;
+  return '<div class="ucard' + (focus === u.i ? ' focus' : '') + '" title="' + esc(u.n) + ' · ' + esc(ST_NAMES[u.s] || '') + '">' + ICONS.hand +
+    '<span class="nm">' + esc(u.n) + '</span><div class="hp"><i style="width:' + pct + '%"></i></div></div>';
+}
+
+function squadHTML() {
+  const rows = hud.st.unitRows || [];
+  const sel = hud.st.sel || [];
+  if (!sel.length) {
+    return '<div class="empty"><b>Управление:</b> ЛКМ — выбрать юнита, рамка — выбрать нескольких, ПКМ — идти / добывать / атаковать / строить / сесть в повозку.<br>\n' +
+      '<span class="kbd">Shift</span>+ЛКМ по ресурсам — несколько целей добычи, <span class="kbd">Shift</span>+ЛКМ по врагам — несколько целей атаки. <span class="kbd">Ctrl</span>+<span class="kbd">A</span> — все юниты, <span class="kbd">H</span> — к базе, <span class="kbd">Esc</span> — отмена.<br>\n' +
+      'Камера: <span class="kbd">WASD</span>, средняя кнопка — перетаскивание, правая кнопка (зажать) — вращение 360°, колесо — приближение (можно заглянуть в шахты). <span class="kbd">Tab</span> — скрыть / показать эту панель.</div>';
+  }
+  let chips = '';
+  for (const sq of hud.st.squads || []) {
+    if (!(sq.ids || []).some((id) => sel.indexOf(id) >= 0)) continue;
+    chips += '<span class="chip">' + ICONS.squad + esc(sq.n) + ' ×' + (sq.ids || []).length + '</span>';
+  }
+  const shown = rows.slice(0, 120);
+  let cards = '';
+  for (const u of shown) cards += unitCard(u, null);
+  if (rows.length > shown.length) cards += '<div class="ucard"><span class="nm">+' + (rows.length - shown.length) + '</span></div>';
+  const detail = '<div class="title">' + ICONS.squad + 'Выбрано юнитов: ' + sel.length + '</div>' + chips + '<div class="ucards">' + cards + '</div>';
+  const sendSel = (cmd, extra) => post(Object.assign({ cmd: cmd, units: sel }, extra || {}));
+  return '<div class="split"><div class="l">' + detail + '</div><div class="r"><div class="cmds">' +
+    '<button class="btn" data-act="stop">' + ICONS.stop + 'Стоп</button>' +
+    '<button class="btn" data-act="home">' + ICONS.home + 'К базе</button>' +
+    '<button class="btn" data-act="guard">' + ICONS.shield + 'Готов к бою</button>' +
+    '<button class="btn" data-act="clear">' + ICONS.close + 'Снять выделение</button>' +
+    '</div><div class="sub" style="margin-top:6px">Кнопки действуют на выбранных мостом юнитов (' + sel.length + '). Строительство, крафт и рыночные вкладки в прототип не перенесены — ПКМ по земле в 3D шлёт движение.</div></div></div>';
+}
+
+const TAB_PLACEHOLDER = {
+  base: '<div class="title">' + ICONS.heart + 'База</div><div class="empty">Вкладка «База» появится вместе с постройками в Unity-прототипе.</div>',
+  build: '<div class="title">' + ICONS.build + 'Строительство</div><div class="empty">Строительство в прототип не перенесено: команды place/build требуют серверного цикла размещения.</div>',
+  craft: '<div class="title">' + ICONS.craft + 'Крафт и снаряжение</div><div class="empty">Крафт в прототип не перенесён.</div>',
+  res: '<div class="title">' + ICONS.coins + 'Валюты</div><div class="empty">Полный список валют появится с переносом складов.</div>',
+};
+
+function render() {
+  if (!hud.dirty) return;
+  hud.dirty = false;
+  const body = $('pbody');
+  if (hud.tab === 'squad') body.innerHTML = squadHTML();
+  else body.innerHTML = TAB_PLACEHOLDER[hud.tab] || '';
+  body.querySelectorAll('button[data-act]').forEach((button) => {
+    button.addEventListener('click', (e) => {
+      e.stopPropagation();
+      const act = button.getAttribute('data-act');
+      const sel = hud.st.sel || [];
+      if (!sel.length) { toast('Сначала выберите юнитов.', 'warn'); return; }
+      if (act === 'stop') post({ cmd: 'stop', units: sel });
+      else if (act === 'home') post({ cmd: 'home', units: sel });
+      else if (act === 'guard') post({ cmd: 'guard', units: sel, on: true });
+      else if (act === 'clear') post({ cmd: 'select', units: [] });
     });
   });
-  window.addEventListener("keydown", function (event) {
-    if (event.key === "x" || event.key === "X" || event.key === "з" || event.key === "З") sendSelected("stop");
-    else if (event.key === "h" || event.key === "H" || event.key === "р" || event.key === "Р") sendSelected("home");
-    else if (event.key === "Escape") { post({ cmd: "select", units: [] }); }
+}
+
+function updateNetStat() {
+  const el = $('netStat');
+  const ready = hud.st.session === 'Ready';
+  el.classList.toggle('hidden', ready);
+  el.textContent = ready ? '' : (hud.st.status || hud.st.error || 'Соединение не установлено.');
+  el.title = 'FPS: ' + (hud.st.fps ? hud.st.fps.toFixed(0) : '—');
+}
+
+// ---- мост -------------------------------------------------------------------
+function applyState(data) {
+  if (!data || data.type !== 'state') return false;
+  hud.st.session = data.session || '';
+  hud.st.status = data.status || '';
+  hud.st.error = data.error || '';
+  hud.st.units = data.units || 0;
+  hud.st.fps = data.fps || 0;
+  hud.st.sel = Array.isArray(data.selectedIds) ? data.selectedIds : [];
+  hud.st.me = data.me || null;
+  hud.st.unitRows = Array.isArray(data.unitRows) ? data.unitRows : [];
+  hud.st.squads = Array.isArray(data.squads) ? data.squads : [];
+  updateRes(hud.st.me);
+  updateNetStat();
+  hud.dirty = true; render();
+  return true;
+}
+
+// Only auto-init when running inside the real page; the Node test imports the
+// module sources to check syntax and must not touch the DOM.
+if (typeof document !== 'undefined' && typeof window !== 'undefined') {
+  hud.queue = [];
+  window.__kamenDrain = function () { return JSON.stringify(hud.queue.splice(0, 64)); };
+  window.kamenPush = applyState;
+  buildRes();
+  bindTop();
+  window.addEventListener('keydown', function (event) {
+    if (event.key === 'Tab') { event.preventDefault(); togglePanel(); }
+    else if (event.key === 'Escape') { post({ cmd: 'select', units: [] }); hideTip(); }
   });
-  post({ cmd: "ready" });
-})();
+  post({ cmd: 'ready' });
+}
 </script>
 </body>
 </html>
