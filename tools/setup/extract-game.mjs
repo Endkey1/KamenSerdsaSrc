@@ -56,8 +56,9 @@ try {
     written++;
   }
   console.log(`Извлечено файлов: ${written}` + (skippedData ? ` (data/ пропущено: ${skippedData} записей — папка уже существует, не перезаписываю)` : ''));
-  // Known local patch to the game sources that my tools rely on: export-models.mjs
-  // imports RES_MODELS from thumbs.js, the archive ships it without `export`.
+  // Known local patches to the game sources that my tools and tests rely on.
+  // 1) export-models.mjs imports RES_MODELS from thumbs.js — the archive ships
+  //    it without `export`.
   const thumbsPath = join(target, 'public', 'js', 'thumbs.js');
   if (existsSync(thumbsPath)) {
     const thumbs = readFileSync(thumbsPath, 'utf8');
@@ -67,6 +68,25 @@ try {
         writeFileSync(thumbsPath, patched);
         console.log('Патч public/js/thumbs.js: добавлен export RES_MODELS (нужен tools/unity-prototype/export-models.mjs).');
       }
+    }
+  }
+  // 2) test/wipe2.test.js: the mid-move interception scenario spawns a world
+  //    with a random seed and is terrain-sensitive (rivers) — ~17% of random
+  //    seeds lack the 80 ticks it allows. Pin the seed for that one test.
+  const wipe2Path = join(target, 'test', 'wipe2.test.js');
+  if (existsSync(wipe2Path)) {
+    let wipe2 = readFileSync(wipe2Path, 'utf8');
+    const needsImport = /import\s*\{\s*World\s*\}\s*from\s*'\.\.\/public\/shared\/terrain\.js';/.test(wipe2);
+    const needsSeed = wipe2.includes('makeGame({ seed: 20261202, nextId: 1, gen: WORLD_GEN })') === false;
+    if (needsImport) wipe2 = wipe2.replace(
+      "import { World } from '../public/shared/terrain.js';",
+      "import { World, WORLD_GEN } from '../public/shared/terrain.js';");
+    if (needsSeed) wipe2 = wipe2.replace(
+      "  assert.equal(PROCESS_RATE.obsidian, 0.5);\n\n  const { game } = makeGame();",
+      "  assert.equal(PROCESS_RATE.obsidian, 0.5);\n\n  // Фиксированный seed: сценарий перехвата чувствителен к рельефу (реки gen 3),\n  // на случайных сидах 80 тиков иногда не хватает (~17% запусков).\n  const { game } = makeGame({ seed: 20261202, nextId: 1, gen: WORLD_GEN });");
+    if (wipe2 !== readFileSync(wipe2Path, 'utf8')) {
+      writeFileSync(wipe2Path, wipe2);
+      console.log('Патч test/wipe2.test.js: фиксированный seed для сценария перехвата (рандомные сиды давали ~17% ложных падений).');
     }
   }
   console.log('node_modules из архива не ставятся — зависимости устанавливает npm ci.');
