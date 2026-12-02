@@ -1,0 +1,12 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net8.0</TargetFramework>
+    <ImplicitUsings>disable</ImplicitUsings>
+    <Nullable>disable</Nullable>
+  </PropertyGroup>
+  <ItemGroup>
+    <Compile Include="../../Assets/Scripts/Network/UnitStateCodec.cs" Link="UnitStateCodec.cs" />
+    <Compile Include="../../Assets/Scripts/Network/PositionBuffer.cs" Link="PositionBuffer.cs" />
+  </ItemGroup>
+</Project>

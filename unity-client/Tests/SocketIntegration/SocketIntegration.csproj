@@ -1,0 +1,17 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net8.0</TargetFramework>
+    <ImplicitUsings>disable</ImplicitUsings>
+    <Nullable>disable</Nullable>
+  </PropertyGroup>
+  <ItemGroup>
+    <Compile Include="../../Assets/Scripts/Input/GameCommands.cs" Link="GameCommands.cs" />
+    <Compile Include="../../Assets/Scripts/Updates/ClientUpdateStager.cs" Link="ClientUpdateStager.cs" />
+    <Compile Include="../../Assets/Scripts/UI/UiCommandBridge.cs" Link="UiCommandBridge.cs" />
+    <Compile Include="../../Assets/Scripts/Network/UnitStateCodec.cs" Link="UnitStateCodec.cs" />
+    <Compile Include="../../Assets/Scripts/Network/SocketIoWebSocket.cs" Link="SocketIoWebSocket.cs" />
+    <Compile Include="../../Assets/Scripts/Network/SessionJson.cs" Link="SessionJson.cs" />
+    <Compile Include="../../Assets/Scripts/Network/RecoveringSession.cs" Link="RecoveringSession.cs" />
+  </ItemGroup>
+</Project>

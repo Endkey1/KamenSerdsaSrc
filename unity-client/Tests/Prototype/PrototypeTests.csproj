@@ -1,0 +1,15 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup><OutputType>Exe</OutputType><TargetFramework>net8.0</TargetFramework><EnableDefaultCompileItems>false</EnableDefaultCompileItems></PropertyGroup>
+  <ItemGroup>
+    <Compile Include="Program.cs" />
+    <Compile Include="../../Assets/Scripts/World/TerrainReference.cs" />
+    <Compile Include="../../Assets/Scripts/Input/CameraRigState.cs" />
+    <Compile Include="../../Assets/Scripts/Input/GameCommands.cs" />
+    <Compile Include="../../Assets/Scripts/Audio/SoundAttenuation.cs" />
+    <Compile Include="../../Assets/Scripts/Network/SessionJson.cs" />
+    <Compile Include="../../Assets/Scripts/Network/RecoveringSession.cs" />
+    <Compile Include="../../Assets/Scripts/Network/SocketIoWebSocket.cs" />
+    <Compile Include="../../Assets/Scripts/Network/TokenStore.cs" />
+    <Compile Include="../../Assets/Scripts/Network/WindowsDpapiProtector.cs" />
+  </ItemGroup>
+</Project>
