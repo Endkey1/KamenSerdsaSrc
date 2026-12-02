@@ -14,6 +14,8 @@
    Тот же эффект вручную: `node tools/setup/setup-all.mjs`.
 3. Запуск игры: `node server.js` → http://localhost:3100. Токен для Unity-формы: F12 → Application → Local Storage → ключ `rts_w2_token`.
 4. Проверка в Unity Editor, Ultralight, зонды FPS/скриншотов и сборка EXE — `unity-client/README.md`.
+5. Развернуть игру в другое место (например на E:\): запустите **`setup-anywhere.cmd`** — спросит папку, сам склонирует (или обновит существующий клон) и выполнит все шаги, затем предложит собрать EXE.
+6. Сборка EXE без ручной работы в редакторе: **`build-windows-exe.cmd`** — сам найдёт Unity (Unity Hub или классическая установка), создаст прототип-сцену, соберёт `unity-client/builds/Windows/KamenSerdtsa.exe` и откроет папку с EXE. Журнал: `unity-client/build-unity.log`.
 
 ## Важно
 

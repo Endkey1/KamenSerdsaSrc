@@ -34,6 +34,16 @@ public static class BuildAndProbesMenu
             Debug.LogError("Сборка не удалась: " + report.summary.result + ", предупреждений: " + report.summary.totalWarnings);
     }
 
+    // One-stop entry for batch builds (build-windows-exe.cmd): create the
+    // offline prototype scene automatically when Build Settings has no scene.
+    public static void BuildWindowsAuto()
+    {
+        var hasScene = false;
+        foreach (var scene in EditorBuildSettings.scenes) if (scene.enabled && System.IO.File.Exists(scene.path)) hasScene = true;
+        if (!hasScene) CreatePrototypeScene.Create();
+        BuildWindows();
+    }
+
     [MenuItem("Kamen Serdtsa/Add performance probe to scene", priority = 30)]
     public static void AddPerformanceProbe()
     {
