@@ -24,3 +24,13 @@ unity-client/Assets/StreamingAssets/KamenShots/
 unity-client/Assets/StreamingAssets/KamenShots.meta
 unity-client/Assets/StreamingAssets/Ultralight/fonts/
 unity-client/Assets/StreamingAssets/Ultralight/fonts.meta
+# Original browser game sources live in the RAR and are extracted locally by
+# tools/setup/extract-game.mjs; keep them out of the Unity branch.
+public/
+server/
+server.js
+package.json
+package-lock.json
+README.txt
+start.sh
+start-windows.bat
