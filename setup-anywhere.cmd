@@ -1,4 +1,6 @@
 @echo off
+rem UTF-8 so Russian text renders correctly in the console
+chcp 65001 >nul
 setlocal EnableExtensions
 rem ============================================================
 rem  Развернуть игру в любую папку (по умолчанию E:\KamenSerdsaSrc):

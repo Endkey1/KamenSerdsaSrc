@@ -5,11 +5,13 @@ import assert from 'node:assert/strict';
 import { mkdtempSync, rmSync } from 'node:fs';
 import { readFile, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
-import { join, resolve } from 'node:path';
+import { dirname, join, resolve } from 'node:path';
 import { createHash } from 'node:crypto';
-import { pathToFileURL } from 'node:url';
+import { fileURLToPath, pathToFileURL } from 'node:url';
 
-const repo = resolve(new URL('..', import.meta.url).pathname);
+// fileURLToPath, not URL.pathname: on Windows pathname is '/E:/...' and
+// path.resolve() would prefix the current drive again (E:\E:\...) → ENOENT.
+const repo = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const publicDir = join(repo, 'public');
 const temp = mkdtempSync(join(tmpdir(), 'ks-hud-world-'));
 const cleanup = () => { try { rmSync(temp, { recursive: true, force: true }); } catch { /* retries ok */ } };

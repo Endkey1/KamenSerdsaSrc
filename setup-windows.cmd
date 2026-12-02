@@ -1,4 +1,6 @@
 @echo off
+rem UTF-8 so Russian text renders correctly in the console
+chcp 65001 >nul
 rem One-shot setup for a fresh clone of this repository.
 rem Extracts the game from vipe-2-kamenserdsa-new.rar, installs dependencies
 rem and runs all automated checks. Same as: node tools\setup\setup-all.mjs
