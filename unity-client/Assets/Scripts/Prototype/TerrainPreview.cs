@@ -65,7 +65,7 @@ namespace KamenSerdtsa.Prototype
                 }
                 // Модель склада (warehouse.glb) больше не грузится: пакет glTFast
                 // убран из манифеста, постройки приходят через models.kst/resources.kst.
-                if (!destroyed) status = "Тестовый рельеф, камера и два исходных звука загружены. Модели мира - объект Reference World; вода, трава, оригинальные шейдеры и живой сервер ещё не перенесены.";
+                if (!destroyed) status = "Рельеф, деревья, руда, кусты, трава, вода, небо и два исходных звука загружены (Reference World). Ещё не перенесены: ветер и сезоны, облака/частицы, ACES-тонемаппинг, модели юнитов/построек, вкладки HUD (Ultralight).";
             }
             catch (Exception e) { if (!destroyed) { status = "Ошибка тестовой сцены. См. Console и README."; Debug.LogException(e); } }
         }

@@ -47,6 +47,8 @@ else {
 }
 if (existsSync(join(unityTerrain, 'models.kst')) && existsSync(join(unityTerrain, 'resources.kst'))) skip('4/6 Модели мира (models.kst, resources.kst)', 'уже существуют');
 else run('4/6 Модели мира (деревья, руда, кусты + 83к инстансов)', nodeBin, ['tools/unity-prototype/export-models-pack.mjs', unityTerrain, '12345', '3']) || process.exit(1);
+if (existsSync(join(unityTerrain, 'grass.kst'))) skip('4/6 Трава мира (grass.kst)', 'уже существует');
+else run('4/6 Трава мира (настоящий buildGrass, ~375к пучков)', nodeBin, ['tools/unity-prototype/export-grass.mjs', unityTerrain, '12345', '3']) || process.exit(1);
 
 const dotnet = haveDotnet();
 if (!dotnet) skip('5/6 C#-тесты и интеграция с сервером', 'не найден dotnet в PATH (нужен .NET SDK 8); Node-проверки выше от этого не зависят');

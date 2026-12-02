@@ -32,6 +32,16 @@ if not exist "unity-client\Assets\StreamingAssets\KamenPrototype\terrain.kst" (
   node tools\unity-prototype\export-terrain.mjs "unity-client\Assets\StreamingAssets\KamenPrototype" 12345 3
   if errorlevel 1 echo Экспорт рельефа не удался - смотрите текст выше. & pause & exit /b 1
 )
+if not exist "unity-client\Assets\StreamingAssets\KamenPrototype\models.kst" (
+  echo Экспортирую модели мира ^(models.kst, resources.kst^)...
+  node tools\unity-prototype\export-models-pack.mjs "unity-client\Assets\StreamingAssets\KamenPrototype" 12345 3
+  if errorlevel 1 echo Экспорт моделей не удался - смотрите текст выше. & pause & exit /b 1
+)
+if not exist "unity-client\Assets\StreamingAssets\KamenPrototype\grass.kst" (
+  echo Экспортирую траву ^(grass.kst, настоящий buildGrass^)...
+  node tools\unity-prototype\export-grass.mjs "unity-client\Assets\StreamingAssets\KamenPrototype" 12345 3
+  if errorlevel 1 echo Экспорт травы не удался - смотрите текст выше. & pause & exit /b 1
+)
 
 set "PROJ=%~dp0unity-client"
 set "LOG=%PROJ%\build-unity.log"

@@ -6,6 +6,10 @@
 //                 f32x3 col + u32x index
 //   resources.kst 'KRS1' u32 version u32 seed u32 gen u32 count,
 //                 per instance: u8 kind + f32 x y z rot s
+//   grass.kst     'KSG1' u32 version u32 seed u32 gen u32 worldSize + u8
+//                 modelCount, per model: u32 vertexCount + f32x9 pos/nrm/col
+//                 (colours premultiplied by the variant colour) + u32
+//                 instanceCount, per instance: f32 x y z rot s + u8 model id
 using System;
 using System.Collections.Generic;
 using System.IO;
@@ -42,6 +46,14 @@ namespace KamenSerdtsa.World
         }
     }
 
+    public sealed class GrassPackData
+    {
+        public List<ModelData> Models = new List<ModelData>();   // Name = "grass-<id>", colours premultiplied
+        public List<ResourceInstance> Instances = new List<ResourceInstance>(); // Kind = dense model id
+        public uint Seed, Gen, WorldSize;
+        public long Bytes;
+    }
+
     public static class ReferenceWorldReader
     {
         public const int InstanceRecordSize = 21; // u8 kind + f32 x/y/z/rot/s
@@ -55,6 +67,62 @@ namespace KamenSerdtsa.World
                 pack = new ModelPackData();
                 if (!LoadModels(modelsPath, pack, out error)) { pack = null; return false; }
                 if (!LoadInstances(instancesPath, pack, out error)) { pack = null; return false; }
+                return true;
+            }
+            catch (Exception e) { error = e.Message; pack = null; return false; }
+        }
+
+        public static bool TryLoadGrass(string path, out GrassPackData pack, out string error)
+        {
+            pack = null; error = null;
+            try
+            {
+                var bytes = File.ReadAllBytes(path);
+                pack = new GrassPackData { Bytes = bytes.Length };
+                if (bytes.Length < 25 || bytes[0] != 'K' || bytes[1] != 'S' || bytes[2] != 'G' || bytes[3] != '1') { error = "grass.kst: bad magic"; return false; }
+                if (ReadU32(bytes, 4) != 1) { error = "grass.kst: bad version"; return false; }
+                pack.Seed = ReadU32(bytes, 8);
+                pack.Gen = ReadU32(bytes, 12);
+                pack.WorldSize = ReadU32(bytes, 16);
+                int at = 20;
+                int modelCount = bytes[at++];
+                if (modelCount == 0 || modelCount > 256) { error = "grass.kst: bad model count"; return false; }
+                for (int m = 0; m < modelCount; m++)
+                {
+                    if (at + 4 > bytes.Length) { error = "grass.kst: truncated at model sizes"; return false; }
+                    uint vertices = ReadU32(bytes, at); at += 4;
+                    if (vertices == 0 || vertices > 65536) { error = "grass.kst: bad vertex count in model " + m; return false; }
+                    long need = (long)vertices * 36;
+                    if (at + need > bytes.Length) { error = "grass.kst: truncated body in model " + m; return false; }
+                    var model = new ModelData { Name = "grass-" + m };
+                    model.Position = new float[vertices * 3];
+                    model.Normal = new float[vertices * 3];
+                    model.Color = new float[vertices * 3];
+                    ReadFloat3(bytes, at, model.Position); at += (int)(vertices * 12);
+                    ReadFloat3(bytes, at, model.Normal); at += (int)(vertices * 12);
+                    ReadFloat3(bytes, at, model.Color); at += (int)(vertices * 12);
+                    // Geometry is non-indexed; sequential triangles are built by the renderer.
+                    model.Index = new uint[vertices];
+                    for (uint i = 0; i < vertices; i++) model.Index[i] = i;
+                    foreach (var v in model.Position) if (!IsFinite(v)) { error = "grass.kst: non-finite vertex in model " + m; return false; }
+                    pack.Models.Add(model);
+                }
+                if (at + 4 > bytes.Length) { error = "grass.kst: truncated at instance count"; return false; }
+                uint count = ReadU32(bytes, at); at += 4;
+                if (bytes.Length != at + (long)count * InstanceRecordSize) { error = "grass.kst: size mismatch"; return false; }
+                for (int i = 0; i < count; i++)
+                {
+                    int rec = at + i * InstanceRecordSize;
+                    var inst = new ResourceInstance
+                    {
+                        Kind = bytes[rec + 20],
+                        X = ReadF32(bytes, rec), Y = ReadF32(bytes, rec + 4), Z = ReadF32(bytes, rec + 8),
+                        Rotation = ReadF32(bytes, rec + 12), Scale = ReadF32(bytes, rec + 16),
+                    };
+                    if (!IsFinite(inst.X) || !IsFinite(inst.Y) || !IsFinite(inst.Z) || !IsFinite(inst.Rotation) || !IsFinite(inst.Scale)) { error = "grass.kst: non-finite instance"; return false; }
+                    if (inst.Kind >= modelCount) { error = "grass.kst: instance model id out of range"; return false; }
+                    pack.Instances.Add(inst);
+                }
                 return true;
             }
             catch (Exception e) { error = e.Message; pack = null; return false; }
