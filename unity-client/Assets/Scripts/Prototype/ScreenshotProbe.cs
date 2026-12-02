@@ -44,9 +44,17 @@ namespace KamenSerdtsa.Prototype
                 camera.transform.LookAt(new Vector3((float)pose.x, (float)pose.y + .8f, (float)pose.z));
                 for (int i = 0; i < WarmupFrames; i++) yield return new WaitForEndOfFrame();
                 string file = "shot-" + (string.IsNullOrEmpty(pose.name) ? "pose" : pose.name) + ".png";
-                ScreenCapture.Screenshot(file);
+                // ReadPixels + EncodeToPNG instead of ScreenCapture.Screenshot():
+                // the same result (PNG in persistentDataPath), no dependency on the
+                // ScreenCapture API that failed to resolve in one real build.
                 yield return new WaitForEndOfFrame();
-                Debug.Log("ScreenshotProbe: " + file + " снят из позы " + pose.name);
+                var shot = new Texture2D(Screen.width, Screen.height, TextureFormat.RGB24, false);
+                shot.ReadPixels(new Rect(0f, 0f, Screen.width, Screen.height), 0, 0);
+                shot.Apply();
+                string path = Path.Combine(Application.persistentDataPath, file);
+                File.WriteAllBytes(path, ImageConversion.EncodeToPNG(shot));
+                Destroy(shot);
+                Debug.Log("ScreenshotProbe: " + path + " снят из позы " + pose.name);
             }
         }
     }

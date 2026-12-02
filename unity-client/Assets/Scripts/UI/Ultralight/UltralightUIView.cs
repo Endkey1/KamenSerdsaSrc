@@ -72,7 +72,7 @@ namespace KamenSerdtsa.UI
                 try { UltralightCApi.ViewLoadUrl(view, urlString); } finally { UltralightCApi.DestroyString(urlString); }
                 UltralightCApi.ViewFocus(view);
                 status = "Ultralight загружает " + url;
-                previousMouse = Input.mousePosition;
+                previousMouse = UnityEngine.Input.mousePosition;
             }
             catch (Exception e) { lastError = status = "Ultralight init: " + e.Message; }
 #else
@@ -153,18 +153,25 @@ namespace KamenSerdtsa.UI
             {
                 IntPtr pixels = UltralightCApi.BitmapRawPixels(bitmap);
                 uint rowBytes = UltralightCApi.BitmapGetRowBytes(bitmap);
-                var data = texture.GetRawTextureData<byte>();
+                // LoadRawTextureData(byte[]) instead of GetRawTextureData<T>():
+                // the generic overload returns NativeArray<byte>, which Marshal.Copy
+                // does not accept.
+                var bytes = new byte[w * 4u * h];
                 if (rowBytes == w * 4u)
                 {
-                    Marshal.Copy(pixels, data, 0, data.Length);
+                    Marshal.Copy(pixels, bytes, 0, bytes.Length);
                 }
-                else // padded rows: copy through a scratch buffer row by row
+                else // padded rows: copy row by row through a scratch buffer
                 {
-                    var scratch = new byte[rowBytes * h];
-                    Marshal.Copy(pixels, scratch, 0, scratch.Length);
-                    int row = (int)(w * 4u);
-                    for (int y = 0; y < (int)h; y++) Array.Copy(scratch, y * (int)rowBytes, data, y * row, row);
+                    var scratch = new byte[rowBytes];
+                    int stride = (int)(w * 4u);
+                    for (int y = 0; y < (int)h; y++)
+                    {
+                        Marshal.Copy(pixels + y * (int)rowBytes, scratch, 0, stride);
+                        Array.Copy(scratch, 0, bytes, y * stride, stride);
+                    }
                 }
+                texture.LoadRawTextureData(bytes);
             }
             finally { UltralightCApi.BitmapUnlockPixels(bitmap); }
             texture.Apply(false, false);
@@ -174,27 +181,27 @@ namespace KamenSerdtsa.UI
         void ForwardInput()
         {
 #if UNITY_STANDALONE_WIN || UNITY_EDITOR_WIN
-            Vector3 mouse = Input.mousePosition;
+            Vector3 mouse = UnityEngine.Input.mousePosition;
             int x = Mathf.RoundToInt(mouse.x / UiScale), y = Mathf.RoundToInt((Screen.height - mouse.y) / UiScale);
             if (mouse != previousMouse)
             {
                 UltralightCApi.FireMouseEvent(view, UltralightCApi.MouseEventType.MouseMoved, x, y, UltralightCApi.MouseButton.None);
                 previousMouse = mouse;
             }
-            if (Input.GetMouseButtonDown(0)) UltralightCApi.FireMouseEvent(view, UltralightCApi.MouseEventType.MouseDown, x, y, UltralightCApi.MouseButton.Left);
-            if (Input.GetMouseButtonUp(0)) UltralightCApi.FireMouseEvent(view, UltralightCApi.MouseEventType.MouseUp, x, y, UltralightCApi.MouseButton.Left);
-            if (Input.GetMouseButtonDown(1)) UltralightCApi.FireMouseEvent(view, UltralightCApi.MouseEventType.MouseDown, x, y, UltralightCApi.MouseButton.Right);
-            if (Input.GetMouseButtonUp(1)) UltralightCApi.FireMouseEvent(view, UltralightCApi.MouseEventType.MouseUp, x, y, UltralightCApi.MouseButton.Right);
-            float scroll = Input.mouseScrollDelta.y;
+            if (UnityEngine.Input.GetMouseButtonDown(0)) UltralightCApi.FireMouseEvent(view, UltralightCApi.MouseEventType.MouseDown, x, y, UltralightCApi.MouseButton.Left);
+            if (UnityEngine.Input.GetMouseButtonUp(0)) UltralightCApi.FireMouseEvent(view, UltralightCApi.MouseEventType.MouseUp, x, y, UltralightCApi.MouseButton.Left);
+            if (UnityEngine.Input.GetMouseButtonDown(1)) UltralightCApi.FireMouseEvent(view, UltralightCApi.MouseEventType.MouseDown, x, y, UltralightCApi.MouseButton.Right);
+            if (UnityEngine.Input.GetMouseButtonUp(1)) UltralightCApi.FireMouseEvent(view, UltralightCApi.MouseEventType.MouseUp, x, y, UltralightCApi.MouseButton.Right);
+            float scroll = UnityEngine.Input.mouseScrollDelta.y;
             if (scroll != 0) UltralightCApi.FireScrollEvent(view, 0, Mathf.RoundToInt(-scroll * 100f));
             // Keyboard: mapped codes only. Full text input needs proper text events
             // and is not implemented in this prototype.
-            if (Input.anyKeyDown)
+            if (UnityEngine.Input.anyKeyDown)
                 foreach (var pair in KeyMap)
-                    if (Input.GetKeyDown(pair.Key))
+                    if (UnityEngine.Input.GetKeyDown(pair.Key))
                         UltralightCApi.FireKeyEvent(view, UltralightCApi.KeyEventType.KeyDown, Modifiers(), pair.Value, TextFor(pair.Value));
             foreach (var pair in KeyMap)
-                if (Input.GetKeyUp(pair.Key))
+                if (UnityEngine.Input.GetKeyUp(pair.Key))
                     UltralightCApi.FireKeyEvent(view, UltralightCApi.KeyEventType.KeyUp, Modifiers(), pair.Value, TextFor(pair.Value));
 #endif
         }
@@ -202,10 +209,10 @@ namespace KamenSerdtsa.UI
         static uint Modifiers()
         {
             uint m = 0;
-            if (Input.GetKey(KeyCode.LeftAlt) || Input.GetKey(KeyCode.RightAlt)) m |= (uint)UltralightCApi.KeyEventModifiers.Alt;
-            if (Input.GetKey(KeyCode.LeftControl) || Input.GetKey(KeyCode.RightControl)) m |= (uint)UltralightCApi.KeyEventModifiers.Ctrl;
-            if (Input.GetKey(KeyCode.LeftShift) || Input.GetKey(KeyCode.RightShift)) m |= (uint)UltralightCApi.KeyEventModifiers.Shift;
-            if (Input.GetKey(KeyCode.LeftApple) || Input.GetKey(KeyCode.RightApple)) m |= (uint)UltralightCApi.KeyEventModifiers.Meta;
+            if (UnityEngine.Input.GetKey(KeyCode.LeftAlt) || UnityEngine.Input.GetKey(KeyCode.RightAlt)) m |= (uint)UltralightCApi.KeyEventModifiers.Alt;
+            if (UnityEngine.Input.GetKey(KeyCode.LeftControl) || UnityEngine.Input.GetKey(KeyCode.RightControl)) m |= (uint)UltralightCApi.KeyEventModifiers.Ctrl;
+            if (UnityEngine.Input.GetKey(KeyCode.LeftShift) || UnityEngine.Input.GetKey(KeyCode.RightShift)) m |= (uint)UltralightCApi.KeyEventModifiers.Shift;
+            if (UnityEngine.Input.GetKey(KeyCode.LeftApple) || UnityEngine.Input.GetKey(KeyCode.RightApple)) m |= (uint)UltralightCApi.KeyEventModifiers.Meta;
             return m;
         }
 
@@ -270,7 +277,7 @@ namespace KamenSerdtsa.UI
 #endif
         }
 
-        void OnCursor(UltralightCApi.Cursor cursor, IntPtr userData) => cursorCallbackSafe(cursor);
+        void OnCursor(IntPtr view, UltralightCApi.Cursor cursor, IntPtr userData) => cursorCallbackSafe(cursor);
         void cursorCallbackSafe(UltralightCApi.Cursor cursor)
         {
             try
@@ -284,12 +291,12 @@ namespace KamenSerdtsa.UI
             }
             catch { /* cursor resources are optional */ }
         }
-        void OnConsole(UltralightCApi.MessageSource source, UltralightCApi.MessageLevel level, IntPtr message, uint line, uint column, IntPtr sourceId, IntPtr userData)
+        void OnConsole(IntPtr view, UltralightCApi.MessageSource source, UltralightCApi.MessageLevel level, IntPtr message, uint line, uint column, IntPtr sourceId, IntPtr userData)
         {
             string text = UltralightCApi.ReadString(message);
             if (level == UltralightCApi.MessageLevel.Error) Debug.LogWarning("Ultralight console: " + text);
         }
-        void OnFail(ulong frameId, bool isMainFrame, IntPtr url, IntPtr description, IntPtr errorDomain, int errorCode, IntPtr userData)
+        void OnFail(IntPtr view, ulong frameId, bool isMainFrame, IntPtr url, IntPtr description, IntPtr errorDomain, int errorCode, IntPtr userData)
         {
             lastError = status = "Загрузка страницы не удалась: " + UltralightCApi.ReadString(description);
         }

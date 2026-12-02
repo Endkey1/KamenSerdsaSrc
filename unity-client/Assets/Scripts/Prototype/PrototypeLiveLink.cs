@@ -386,20 +386,20 @@ namespace KamenSerdtsa.Prototype
         {
             clickGuard -= Time.deltaTime;
             if (mainCamera == null || clickGuard > 0) return;
-            if (Input.GetKey(KeyCode.LeftControl) && Input.GetKeyDown(KeyCode.A))
+            if (UnityEngine.Input.GetKey(KeyCode.LeftControl) && UnityEngine.Input.GetKeyDown(KeyCode.A))
             {
                 selection.Clear();
                 foreach (var pair in units) if (pair.Value.Own) selection.Add(pair.Key);
                 ApplySelectionColors(); return;
             }
-            if (Input.GetKeyDown(KeyCode.Escape)) { selection.Clear(); ApplySelectionColors(); return; }
-            if (Input.GetKeyDown(KeyCode.X) && selection.Count > 0)
+            if (UnityEngine.Input.GetKeyDown(KeyCode.Escape)) { selection.Clear(); ApplySelectionColors(); return; }
+            if (UnityEngine.Input.GetKeyDown(KeyCode.X) && selection.Count > 0)
             {
                 var ids = Ids();
                 Send(() => bridge.Stop(ids, stop.Token), "cmd:stop");
             }
-            var mouse = Input.mousePosition;
-            if (Input.GetMouseButtonDown(0))
+            var mouse = UnityEngine.Input.mousePosition;
+            if (UnityEngine.Input.GetMouseButtonDown(0))
             {
                 var ray = mainCamera.ScreenPointToRay(mouse);
                 var hit = Physics.Raycast(ray, out RaycastHit rh, 3000) ? rh : default(RaycastHit?);
@@ -407,20 +407,20 @@ namespace KamenSerdtsa.Prototype
                     && uint.TryParse(hit.Value.transform.name.Substring(4), out uint id) ? id : 0;
                 if (clicked != 0)
                 {
-                    if (!Input.GetKey(KeyCode.LeftShift)) selection.Clear();
+                    if (!UnityEngine.Input.GetKey(KeyCode.LeftShift)) selection.Clear();
                     if (selection.Contains(clicked)) selection.Remove(clicked); else selection.Add(clicked);
                     ApplySelectionColors();
                 }
-                else if (!Input.GetKey(KeyCode.LeftShift)) { selection.Clear(); ApplySelectionColors(); }
+                else if (!UnityEngine.Input.GetKey(KeyCode.LeftShift)) { selection.Clear(); ApplySelectionColors(); }
             }
-            if (Input.GetMouseButtonDown(1) && selection.Count > 0)
+            if (UnityEngine.Input.GetMouseButtonDown(1) && selection.Count > 0)
             {
                 var ray = mainCamera.ScreenPointToRay(mouse);
                 if (Physics.Raycast(ray, out RaycastHit ground, 3000) && ground.transform.name.StartsWith("TerrainChunk", StringComparison.Ordinal))
                 {
                     var p = ground.point;
                     var ids = Ids();
-                    Send(() => bridge.Move(ids, p.x, p.z, false), "cmd:move");
+                    Send(() => bridge.Move(ids, p.x, p.z, false, stop.Token), "cmd:move");
                     clickGuard = .25f;
                 }
             }
@@ -443,7 +443,7 @@ namespace KamenSerdtsa.Prototype
                 case BridgeCommand.Move:
                     {
                         var ids = message.Units; double x = message.X, z = message.Z; bool deck = message.Flag;
-                        Send(() => bridge.Move(ids, x, z, deck), "UI move");
+                        Send(() => bridge.Move(ids, x, z, deck, stop.Token), "UI move");
                     }
                     break;
                 case BridgeCommand.Stop:
@@ -454,8 +454,8 @@ namespace KamenSerdtsa.Prototype
                     break;
                 case BridgeCommand.Attack:
                     {
-                        var u = message.Units; var targets = new AttackTarget[message.AttackIds.Length];
-                        for (int i = 0; i < targets.Length; i++) targets[i] = new AttackTarget(message.AttackTypes[i], message.AttackIds[i]);
+                        var u = message.Units; var targets = new KamenSerdtsa.Input.AttackTarget[message.AttackIds.Length];
+                        for (int i = 0; i < targets.Length; i++) targets[i] = new KamenSerdtsa.Input.AttackTarget(message.AttackTypes[i], message.AttackIds[i]);
                         Send(() => bridge.Attack(u, targets, stop.Token), "UI attack");
                     }
                     break;

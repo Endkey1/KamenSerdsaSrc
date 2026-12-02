@@ -76,7 +76,7 @@ namespace KamenSerdtsa.Prototype
                         + "," + rig.CameraZ.ToString("F2", System.Globalization.CultureInfo.InvariantCulture)
                         + "," + fixtureTime.ToString("F2", System.Globalization.CultureInfo.InvariantCulture));
             }
-            if (Input.GetKeyDown(KeyCode.F9)) overlay = !overlay;
+            if (UnityEngine.Input.GetKeyDown(KeyCode.F9)) overlay = !overlay;
         }
 
         static bool Contains(string[] list, string value)

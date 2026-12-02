@@ -121,18 +121,19 @@ namespace KamenSerdtsa.Prototype
         // Port of scene.js buildLights/buildWater/skirt + fog/sky palette.
         void ApplyEnvironment(ModelPackData pack)
         {
-            var render = RenderSettings;
-            render.fog = true;
-            render.fogMode = FogMode.Linear;
-            render.fogStartDistance = 480f;
-            render.fogEndDistance = 4800f;
-            render.fogColor = FromHex(0xcbdde6); // PALETTE.fog
+            // RenderSettings is a static class: access via the type name, not an
+            // instance variable (CS0176).
+            RenderSettings.fog = true;
+            RenderSettings.fogMode = FogMode.Linear;
+            RenderSettings.fogStartDistance = 480f;
+            RenderSettings.fogEndDistance = 4800f;
+            RenderSettings.fogColor = FromHex(0xcbdde6); // PALETTE.fog
 
             // HemisphereLight(0xc8e2ff, 0x86784f, 1.0) + AmbientLight(0xbfd4ff, 0.12)
-            render.ambientMode = AmbientMode.Trilight;
-            render.ambientSkyColor = FromHex(0xc8e2ff);
-            render.ambientEquatorColor = Color.Lerp(FromHex(0xc8e2ff), FromHex(0x86784f), 0.5f) + FromHex(0xbfd4ff) * 0.12f;
-            render.ambientGroundColor = FromHex(0x86784f);
+            RenderSettings.ambientMode = AmbientMode.Trilight;
+            RenderSettings.ambientSkyColor = FromHex(0xc8e2ff);
+            RenderSettings.ambientEquatorColor = Color.Lerp(FromHex(0xc8e2ff), FromHex(0x86784f), 0.5f) + FromHex(0xbfd4ff) * 0.12f;
+            RenderSettings.ambientGroundColor = FromHex(0x86784f);
 
             // DirectionalLight(0xffe2b4, 2.95), direction (-0.45, 0.62, 0.38)
             var sunGo = new GameObject("Prototype Sun");
@@ -150,9 +151,10 @@ namespace KamenSerdtsa.Prototype
             MakePlane("Ground skirt", worldSize * 6f, new Vector3(worldSize / 2f, -7f, worldSize / 2f), FromHex(0x2f5f63), false);
             // water approximation: flat transparent plane at y = -0.1 (the
             // original is a custom depth-texture shader with waves and foam).
-            var water = MakePlane("Water", worldSize, new Vector3(worldSize / 2f, -0.1f, worldSize / 2f), FromHex(0x4cb6d6), true);
-            var p = RenderSettings.fogColor * 0f + water.material.color; p.a = 0.86f;
-            water.material.color = Color.Lerp(FromHex(0x4fd6d2), FromHex(0x13608f), 0.45f); water.material.color = new Color(water.material.color.r, water.material.color.g, water.material.color.b, 0.86f);
+            var shallow = FromHex(0x4fd6d2);
+            var deep = FromHex(0x13608f);
+            var waterColor = Color.Lerp(shallow, deep, 0.45f);
+            MakePlane("Water", worldSize, new Vector3(worldSize / 2f, -0.1f, worldSize / 2f), new Color(waterColor.r, waterColor.g, waterColor.b, 0.86f), true);
         }
 
         GameObject MakePlane(string name, float size, Vector3 position, Color color, bool transparent)
