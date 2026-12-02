@@ -1,4 +1,5 @@
 using System;
+using System.Runtime.InteropServices;
 using System.Text;
 using UnityEngine;
 using UnityEngine.UI;
@@ -129,7 +130,10 @@ namespace KamenSerdtsa.UI
 #endif
         }
 
-        unsafe void BlitSurface()
+        // No 'unsafe' blocks: batch imports compile scripts BEFORE -executeMethod
+        // can set PlayerSettings.allowUnsafeCode, so unsafe code broke the build
+        // with CS0227. Marshal.Copy is just as fast for a full-surface blit.
+        void BlitSurface()
         {
             IntPtr surface = UltralightCApi.ViewGetSurface(view);
             if (surface == IntPtr.Zero) return;
@@ -149,16 +153,17 @@ namespace KamenSerdtsa.UI
             {
                 IntPtr pixels = UltralightCApi.BitmapRawPixels(bitmap);
                 uint rowBytes = UltralightCApi.BitmapGetRowBytes(bitmap);
+                var data = texture.GetRawTextureData<byte>();
                 if (rowBytes == w * 4u)
                 {
-                    var data = texture.GetRawTextureData<byte>();
-                    unsafe { byte* source = (byte*)pixels; fixed (byte* target = data) { Buffer.MemoryCopy(source, target, data.Length, (long)(w * 4u * h)); } }
+                    Marshal.Copy(pixels, data, 0, data.Length);
                 }
-                else // padded rows: copy row by row
+                else // padded rows: copy through a scratch buffer row by row
                 {
-                    var data = texture.GetRawTextureData<byte>();
-                    for (int y = 0; y < (int)h; y++)
-                        unsafe { fixed (byte* target = &data[y * (int)(w * 4u)]) Buffer.MemoryCopy((byte*)pixels + y * rowBytes, target, (long)(w * 4u), (long)(w * 4u)); }
+                    var scratch = new byte[rowBytes * h];
+                    Marshal.Copy(pixels, scratch, 0, scratch.Length);
+                    int row = (int)(w * 4u);
+                    for (int y = 0; y < (int)h; y++) Array.Copy(scratch, y * (int)rowBytes, data, y * row, row);
                 }
             }
             finally { UltralightCApi.BitmapUnlockPixels(bitmap); }

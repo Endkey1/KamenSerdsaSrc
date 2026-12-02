@@ -58,6 +58,10 @@ findstr /i /c:"error" /c:"exception" /c:"LICENSE SYSTEM" "%LOG%" 2>nul
 echo.
 echo Если выше есть LICENSE SYSTEM NOT ACTIVE - один раз откройте Unity Hub,
 echo войдите в аккаунт (лицензия Personal выдаётся бесплатно), затем запустите
-echo батник снова. При ошибках компиляции пришлите build-unity.log.
+echo батник снова.
+echo Если есть CS0619 LightType.Area - в проект добавлен сторонний пакет GLTF
+echo Exporter, которого нет в репозитории: Window - Package Manager - выберите
+echo GLTF Exporter - Remove, затем запустите батник снова.
+echo Другие ошибки компиляции - пришлите build-unity.log.
 pause
 exit /b 1

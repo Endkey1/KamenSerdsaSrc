@@ -48,6 +48,13 @@ EXE в этой среде собрать нельзя (нет Unity Editor/Wind
 
 Это не замер и не сборка: 60 FPS, картинка и EXE подтверждаются только на Windows с Unity Editor 2022.3.62f1 и целевым железом (GTX 660 Ti / i7-4770).
 
+### Устранение проблем сборки (по реальному прогону на Windows, Unity 6000.0.43f1)
+
+- `LICENSE SYSTEM NOT ACTIVE` / `Error Code 10 while verifying Licensing Client signature` — лицензия Unity не активирована. Один раз откройте Unity Hub → войдите в аккаунт (Personal бесплатно) → убедитесь, что в Preferences → Licenses есть активная лицензия → запустите `build-windows-exe.cmd` снова.
+- `CS0227: Unsafe code may only appear if compiling with /unsafe` в `UltralightUIView.cs` — было исправлено (блит поверхности переписан на `Marshal.Copy`, без `unsafe`): компиляция при batch-импорте идёт до того, как `-executeMethod` успевает включить «Allow 'unsafe' code». Обновите репозиторий.
+- `CS0619: LightType.Area is obsolete` в `com.alexanderilchenko.gltfexport` — это сторонний пакет «GLTF Exporter», добавленный локально через Package Manager; его нет в репозитории и он не нужен (модели идут через свои `models.kst`/`resources.kst`). Удалите: Window → Package Manager → GLTF Exporter → Remove, или уберите его строку из `unity-client/Packages/manifest.json`.
+- Редактор Unity 6000 (не 2022.3.62f1): `build-windows-exe.cmd` соберёт найденной версией и проект будет ею же обновлён (ProjectVersion.txt меняется локально, не коммитится). Для точного соответствия плану поставьте через Hub именно 2022.3.62f1.
+
 ## Живая сессия в прототипе
 
 `Assets/Scripts/Prototype/PrototypeLiveLink.cs` подключает тестовую сцену к настоящему серверу. Это первая живая интеграция, но не игра: юниты рисуются капсулами (свои — зелёные, чужие — красные, выбранные — жёлтые), повозки — кубиками; постройки, ресурсы, модели GLB, HUD и вода не рисуются.
