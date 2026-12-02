@@ -1,0 +1,25 @@
+Нативные библиотеки Ultralight 1.4 (Windows x64) для HTML-интерфейса игры.
+
+Происхождение: kalucky0/UltralightUnityDemo, commit 480b957d
+(Assets/Plugins/runtimes/win-x64/native), тот же билд, под который
+выпущены managed-биндинги UltralightSharp (MIT, ImpromptuNinjas) —
+по их сигнатурам выверен Assets/Scripts/UI/Ultralight/UltralightCApi.cs.
+
+Состав и роли:
+  Ultralight.dll     — C API рендерера (наши P/Invoke "Ultralight")
+  UltralightCore.dll — растеризатор
+  WebCore.dll        — WebKit-ядро (загружается Ultralight.dll)
+  AppCore.dll        — платформа: файловая система, шрифты (P/Invoke "AppCore")
+  icudt63/icuin63/icuuc63.dll — ICU 63.2, нужны WebCore.dll
+
+Внешняя зависимость: Microsoft Visual C++ 2015-2022 Redistributable (x64)
+(MSVCP140/VCRUNTIME140*). Если при запуске EXE в логе Unity есть
+DllNotFoundException "Ultralight.dll" — установите редистрибут:
+https://aka.ms/vs/17/release/vc_redist.x64.exe
+
+Проверено в этой сборке: все 57 точек входа UltralightCApi.cs есть в
+экспортах (2 переименованы под этот билд: ulPurgeMemory,
+ulPlatformSetLogger); все DLL — x64 (PE machine 0x8664).
+
+Лицензия: использование Ultralight подчиняется EULA.txt и NOTICES.md
+из официального репозитория ultralight-ux/Ultralight (license/).

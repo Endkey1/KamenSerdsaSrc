@@ -73,8 +73,11 @@ namespace KamenSerdtsa.UI.Ultralight
         [DllImport(Lib, CallingConvention = CallingConvention.Cdecl, EntryPoint = "ulDestroyRenderer")] public static extern void DestroyRenderer(IntPtr renderer);
         [DllImport(Lib, CallingConvention = CallingConvention.Cdecl, EntryPoint = "ulUpdate")] public static extern void Update(IntPtr renderer);
         [DllImport(Lib, CallingConvention = CallingConvention.Cdecl, EntryPoint = "ulRender")] public static extern void Render(IntPtr renderer);
-        [DllImport(Lib, CallingConvention = CallingConvention.Cdecl, EntryPoint = "ulRendererPurgeMemory")] public static extern void PurgeMemory(IntPtr renderer);
-        [DllImport(Lib, CallingConvention = CallingConvention.Cdecl, EntryPoint = "ulSetLogger")] public static extern void SetLogger(IntPtr renderer, LoggerCallback callback, IntPtr userData);
+        // В этом билде SDK (см. Assets/Plugins/Ultralight/NOTICE.txt) очистка
+        // памяти экспортируется как ulPurgeMemory, логгер — ulPlatformSetLogger
+        // (принимает указатель на Logger-объект, а не пару callback/userData).
+        [DllImport(Lib, CallingConvention = CallingConvention.Cdecl, EntryPoint = "ulPurgeMemory")] public static extern void PurgeMemory(IntPtr renderer);
+        [DllImport(Lib, CallingConvention = CallingConvention.Cdecl, EntryPoint = "ulPlatformSetLogger")] public static extern void SetLogger(IntPtr logger);
         [UnmanagedFunctionPointer(CallingConvention.Cdecl)] public delegate void LoggerCallback(IntPtr logState, MessageLevel level, IntPtr message, IntPtr userData);
 
         [DllImport(Lib, CallingConvention = CallingConvention.Cdecl, EntryPoint = "ulDefaultSession")] public static extern IntPtr DefaultSession(IntPtr renderer);
