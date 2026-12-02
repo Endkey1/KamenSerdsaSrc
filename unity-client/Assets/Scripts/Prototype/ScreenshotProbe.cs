@@ -52,7 +52,7 @@ namespace KamenSerdtsa.Prototype
                 shot.ReadPixels(new Rect(0f, 0f, Screen.width, Screen.height), 0, 0);
                 shot.Apply();
                 string path = Path.Combine(Application.persistentDataPath, file);
-                File.WriteAllBytes(path, ImageConversion.EncodeToPNG(shot));
+                File.WriteAllBytes(path, shot.EncodeToPNG());
                 Destroy(shot);
                 Debug.Log("ScreenshotProbe: " + path + " снят из позы " + pose.name);
             }
