@@ -3,6 +3,7 @@ using UnityEditor.SceneManagement;
 using UnityEngine;
 using UnityEngine.SceneManagement;
 using KamenSerdtsa.Prototype;
+using KamenSerdtsa.UI;
 
 public static class CreatePrototypeScene
 {
@@ -12,6 +13,7 @@ public static class CreatePrototypeScene
         if (!EditorSceneManager.SaveCurrentModifiedScenesIfUserWantsTo()) return;
         // The reference exports three.js linear-space vertex colours.
         PlayerSettings.colorSpace = ColorSpace.Linear;
+        PlayerSettings.allowUnsafeCode = true; // Ultralight bitmap blit uses pointers
         var scene = EditorSceneManager.NewScene(NewSceneSetup.EmptyScene, NewSceneMode.Single);
         var camera = new GameObject("Main Camera").AddComponent<Camera>();
         camera.tag = "MainCamera";
@@ -20,6 +22,8 @@ public static class CreatePrototypeScene
         camera.farClipPlane = 5000;
         camera.clearFlags = CameraClearFlags.Skybox;
         camera.gameObject.AddComponent<PrototypeAudio>();
+        camera.gameObject.AddComponent<PrototypeBootstrap>();
+        new GameObject("Ultralight HUD").AddComponent<UltralightUIView>();
         var sun = new GameObject("Prototype Sun").AddComponent<Light>();
         sun.type = LightType.Directional;
         sun.transform.rotation = Quaternion.Euler(50, -35, 0);

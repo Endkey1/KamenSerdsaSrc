@@ -1,11 +1,13 @@
 using System;
 using System.IO;
+using System.Linq;
 using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json;
 using KamenSerdtsa.Audio;
 using KamenSerdtsa.Input;
 using KamenSerdtsa.Network;
+using KamenSerdtsa.UI;
 using KamenSerdtsa.World;
 
 static class Program
@@ -56,6 +58,51 @@ static class Program
         Check(Math.Abs(SoundAttenuation.At(0, 0, 0, 40, 0) - 1) < 1e-12, "audio clamped");
         Check(Math.Abs(SoundAttenuation.At(0, 0, 0, 90, 0) - 0.5) < 1e-12, "audio attenuation");
     }
+    static void TestBridgeProtocol()
+    {
+        BridgeMessage message;
+        string error;
+        Check(BridgeProtocol.TryParse("{\"cmd\":\"move\",\"units\":[1,2,3],\"x\":120.5,\"z\":40,\"deck\":true}", out message, out error), "move parsed");
+        Check(message.Command == BridgeCommand.Move && message.Units.Length == 3 && message.X == 120.5 && message.Z == 40 && message.Flag, "move fields");
+        Check(BridgeProtocol.TryParse("{\"cmd\":\"stop\",\"units\":[7]}", out message, out error), "stop parsed");
+        Check(message.Command == BridgeCommand.Stop && message.Units[0] == 7, "stop fields");
+        Check(BridgeProtocol.TryParse("{\"cmd\":\"gather\",\"units\":[1],\"targets\":[5,6],\"queue\":[]}", out message, out error), "gather parsed");
+        Check(message.Command == BridgeCommand.Gather && message.Targets.Length == 2 && message.Queue.Length == 0, "gather fields");
+        Check(BridgeProtocol.TryParse("{\"cmd\":\"attack\",\"units\":[1],\"targets\":[{\"t\":\"u\",\"id\":9},{\"t\":\"b\",\"id\":4}]}", out message, out error), "attack parsed");
+        Check(message.Command == BridgeCommand.Attack && message.AttackIds.Length == 2 && message.AttackTypes[0] == "u" && message.AttackTypes[1] == "b", "attack fields");
+        Check(BridgeProtocol.TryParse("{\"cmd\":\"carriageMove\",\"id\":3,\"x\":5,\"z\":6}", out message, out error) && message.Command == BridgeCommand.CarriageMove && message.Id == 3, "carriageMove");
+        Check(BridgeProtocol.TryParse("{\"cmd\":\"view\",\"x\":10,\"z\":20,\"r\":300}", out message, out error) && message.Command == BridgeCommand.View && message.R == 300, "view");
+        Check(BridgeProtocol.TryParse("{\"cmd\":\"select\",\"units\":[]}", out message, out error) && message.Command == BridgeCommand.Select, "select empty");
+        Check(BridgeProtocol.TryParse("{\"cmd\":\"drop\",\"units\":[1],\"t\":\"w\",\"id\":12}", out message, out error) && message.TargetType == "w" && message.Id == 12, "drop");
+        Check(BridgeProtocol.TryParse("{\"cmd\":\"guard\",\"units\":[2],\"on\":true}", out message, out error) && message.Flag, "guard on");
+
+        foreach (var (json, why) in new[] {
+            ("{\"cmd\":\"unknown\",\"units\":[1]}", "unknown cmd"),
+            ("{\"cmd\":\"move\",\"units\":[1]}", "missing x"),
+            ("{\"cmd\":\"move\",\"x\":1,\"z\":2}", "missing units"),
+            ("{\"cmd\":\"view\",\"x\":1,\"z\":2,\"r\":10}", "r below server clamp"),
+            ("{\"cmd\":\"view\",\"x\":1,\"z\":2,\"r\":5000}", "r above server clamp"),
+            ("{\"cmd\":\"move\",\"units\":[1],\"x\":9999999,\"z\":0}", "coordinate too far"),
+            ("{\"cmd\":\"attack\",\"units\":[1],\"targets\":[{\"t\":\"x\",\"id\":1}]}", "bad attack type"),
+            ("{\"cmd\":\"drop\",\"units\":[1],\"t\":\"x\",\"id\":1}", "bad drop type"),
+            ("not json", "garbage"),
+            ("{\"cmd\":\"stop\",\"units\":[NaN]}", "NaN id"),
+        })
+        {
+            bool rejected = !BridgeProtocol.TryParse(json, out _, out error);
+            Check(rejected, "reject: " + why);
+        }
+        string big = "{\"cmd\":\"stop\",\"units\":[" + string.Join(",", Enumerable.Range(0, 10001)) + "]}";
+        Check(!BridgeProtocol.TryParse(big, out _, out error), "too many ids");
+        Check(BridgeProtocol.TryParseArray("[{\"cmd\":\"ready\"},{\"cmd\":\"stop\",\"units\":[5]}]", out var list, out error), "array parsed");
+        Check(list.Length == 2 && list[0].Command == BridgeCommand.Ready && list[1].Command == BridgeCommand.Stop, "array fields");
+        string drain = "[" + string.Join(",", Enumerable.Repeat("{\"cmd\":\"ready\"}", BridgeProtocol.MaxMessagesPerDrain + 1)) + "]";
+        Check(!BridgeProtocol.TryParseArray(drain, out _, out error), "drain limit");
+        Check(!BridgeProtocol.TryParseArray(new string('x', BridgeProtocol.MaxMessageChars + 1), out _, out error), "size limit");
+        string state = BridgeProtocol.StateJson("Ready", "ок", "", 3, new uint[] { 4, 6 }, 57.4);
+        Check(state.Contains("\"units\":3") && state.Contains("\"selectedIds\":[4,6]") && state.Contains("\"session\":\"Ready\"") && state.Contains("\"fps\":57.4"), "state json");
+        Check(BridgeProtocol.StateJson("Stopped", "s", "ошибка\"\\", 0, null, double.NaN).Contains("ошибка\\\"\\\\"), "state escapes");
+    }
     static void Main(string[] args)
     {
         var bytes = File.ReadAllBytes(args[0]); TerrainReference terrain;
@@ -90,8 +137,9 @@ static class Program
         }
         finally { if (Directory.Exists(dir)) Directory.Delete(dir, true); }
         TestCommandsAndAudio();
+        TestBridgeProtocol();
         if (args.Length > 1) TestCamera(args[1]);
         if (args.Length > 2) TestHeights(terrain, args[2]);
-        Console.WriteLine("Terrain, token store, camera, height, command and audio tests passed. DPAPI itself requires Windows testing.");
+        Console.WriteLine("Terrain, token store, camera, height, command, audio and bridge tests passed. DPAPI itself requires Windows testing.");
     }
 }

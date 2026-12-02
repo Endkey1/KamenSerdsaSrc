@@ -6,6 +6,7 @@
     <Compile Include="../../Assets/Scripts/Input/CameraRigState.cs" />
     <Compile Include="../../Assets/Scripts/Input/GameCommands.cs" />
     <Compile Include="../../Assets/Scripts/Audio/SoundAttenuation.cs" />
+    <Compile Include="../../Assets/Scripts/UI/BridgeProtocol.cs" />
     <Compile Include="../../Assets/Scripts/Network/SessionJson.cs" />
     <Compile Include="../../Assets/Scripts/Network/RecoveringSession.cs" />
     <Compile Include="../../Assets/Scripts/Network/SocketIoWebSocket.cs" />

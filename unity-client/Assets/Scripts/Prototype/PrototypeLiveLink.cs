@@ -10,6 +10,7 @@ using KamenSerdtsa.Audio;
 using KamenSerdtsa.Network;
 using KamenSerdtsa.Updates;
 using KamenSerdtsa.UI;
+using KamenSerdtsa.UI.Ultralight;
 
 namespace KamenSerdtsa.Prototype
 {
@@ -49,6 +50,7 @@ namespace KamenSerdtsa.Prototype
         double? clockOff; double clockJit = .03, clockDelay = .14; int clockFar;
         bool disposed; double clickGuard;
         TerrainPreview terrainPreview;
+        UltralightUIView ultralight; float uiStateTimer; double lastFps;
 
         void Start()
         {
@@ -57,6 +59,8 @@ namespace KamenSerdtsa.Prototype
             own = new Material(Shader.Find("Standard")) { color = new Color(.2f, .75f, .25f) };
             other = new Material(Shader.Find("Standard")) { color = new Color(.8f, .2f, .15f) };
             selected = new Material(Shader.Find("Standard")) { color = new Color(.95f, .85f, .1f) };
+            ultralight = FindObjectOfType<UltralightUIView>();
+            if (ultralight != null) ultralight.CommandReceived += HandleBridgeMessage;
             if (Application.platform == RuntimePlatform.WindowsPlayer || Application.platform == RuntimePlatform.WindowsEditor)
             {
                 try
@@ -272,6 +276,18 @@ namespace KamenSerdtsa.Prototype
         void Update()
         {
             while (mainThread.TryDequeue(out Action action)) action();
+            lastFps = 1.0 / Mathf.Max(Time.unscaledDeltaTime, 1e-4f);
+            if (ultralight != null)
+            {
+                uiStateTimer += Time.unscaledDeltaTime;
+                if (uiStateTimer >= .5f)
+                {
+                    uiStateTimer = 0;
+                    var ids = Ids();
+                    ultralight.PushState(BridgeProtocol.StateJson(session != null ? session.State.ToString() : "Stopped",
+                        status, lastError, units.Count, ids, lastFps));
+                }
+            }
             if (session == null || session.State != SessionState.Ready) return;
             if (clockOff != null)
             {
@@ -332,6 +348,55 @@ namespace KamenSerdtsa.Prototype
         uint[] Ids()
         {
             var copy = new uint[selection.Count]; selection.CopyTo(copy); return copy;
+        }
+        // Commands from the Ultralight page. The page is untrusted input: only unit
+        // ids currently known as own units are forwarded; the server re-validates.
+        void HandleBridgeMessage(BridgeMessage message)
+        {
+            if (session == null || session.State != SessionState.Ready) { lastError = "Мост: сессия не готова, команда не отправлена."; return; }
+            if (message.Units != null)
+                foreach (uint id in message.Units)
+                    if (!units.TryGetValue(id, out LiveUnit unit) || !unit.Own)
+                    { lastError = "Мост: в команде чужой или неизвестный id " + id + " — отклонено."; return; }
+            switch (message.Command)
+            {
+                case BridgeCommand.Move:
+                    {
+                        var ids = message.Units; double x = message.X, z = message.Z; bool deck = message.Flag;
+                        Send(() => bridge.Move(ids, x, z, deck), "UI move");
+                    }
+                    break;
+                case BridgeCommand.Stop:
+                    { var ids = message.Units; Send(() => bridge.Stop(ids, stop.Token), "UI stop"); }
+                    break;
+                case BridgeCommand.Gather:
+                    { var u = message.Units; var t = message.Targets; var q = message.Queue; Send(() => bridge.Gather(u, t, q, stop.Token), "UI gather"); }
+                    break;
+                case BridgeCommand.Attack:
+                    {
+                        var u = message.Units; var targets = new AttackTarget[message.AttackIds.Length];
+                        for (int i = 0; i < targets.Length; i++) targets[i] = new AttackTarget(message.AttackTypes[i], message.AttackIds[i]);
+                        Send(() => bridge.Attack(u, targets, stop.Token), "UI attack");
+                    }
+                    break;
+                case BridgeCommand.Home: { var ids = message.Units; Send(() => bridge.Home(ids, stop.Token), "UI home"); } break;
+                case BridgeCommand.Guard: { var ids = message.Units; bool on = message.Flag; Send(() => bridge.Guard(ids, on, stop.Token), "UI guard"); } break;
+                case BridgeCommand.Fish: { var ids = message.Units; double x = message.X, z = message.Z; Send(() => bridge.Fish(ids, x, z, stop.Token), "UI fish"); } break;
+                case BridgeCommand.Pickup: { var ids = message.Units; var loot = message.Targets; Send(() => bridge.Pickup(ids, loot, stop.Token), "UI pickup"); } break;
+                case BridgeCommand.Drop: { var ids = message.Units; string t = message.TargetType; uint id = message.Id; Send(() => bridge.Drop(ids, t, id, stop.Token), "UI drop"); } break;
+                case BridgeCommand.Board: { var ids = message.Units; uint id = message.Id; Send(() => bridge.Board(ids, id, stop.Token), "UI board"); } break;
+                case BridgeCommand.Climb: { var ids = message.Units; uint id = message.Id; Send(() => bridge.Climb(ids, id, stop.Token), "UI climb"); } break;
+                case BridgeCommand.Crew: { var ids = message.Units; uint id = message.Id; Send(() => bridge.Crew(ids, id, stop.Token), "UI crew"); } break;
+                case BridgeCommand.CarriageMove: { uint id = message.Id; double x = message.X, z = message.Z; Send(() => bridge.CarriageMove(id, x, z, stop.Token), "UI carriageMove"); } break;
+                case BridgeCommand.CarriageStop: { uint id = message.Id; Send(() => bridge.CarriageStop(id, stop.Token), "UI carriageStop"); } break;
+                case BridgeCommand.View: { double x = message.X, z = message.Z, r = message.R; Send(() => bridge.View(x, z, r, stop.Token), "UI view"); } break;
+                case BridgeCommand.Select:
+                    selection.Clear();
+                    if (message.Units != null) foreach (uint id in message.Units) if (units.TryGetValue(id, out LiveUnit unit) && unit.Own) selection.Add(id);
+                    ApplySelectionColors();
+                    break;
+                case BridgeCommand.Ready: lastError = ""; status += " | HUD готов."; break;
+            }
         }
         void Send(Func<Task> send, string label)
         {
@@ -401,6 +466,7 @@ namespace KamenSerdtsa.Prototype
         void OnDestroy()
         {
             if (disposed) return; disposed = true;
+            if (ultralight != null) ultralight.CommandReceived -= HandleBridgeMessage;
             stop?.Cancel(); if (session != null) { session.Packet -= OnPacket; session.Dispose(); }
             if (own != null) Destroy(own); if (other != null) Destroy(other); if (selected != null) Destroy(selected);
         }
