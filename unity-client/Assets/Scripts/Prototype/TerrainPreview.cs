@@ -12,7 +12,6 @@ namespace KamenSerdtsa.Prototype
         readonly List<Mesh> meshes = new List<Mesh>();
         public TerrainReference Terrain { get; private set; }
         Material material;
-        GLTFast.GltfImport gltf;
         bool destroyed;
         string status = "Загрузка тестового рельефа...";
         async void Start()
@@ -64,14 +63,9 @@ namespace KamenSerdtsa.Prototype
                     for (int i = 0; i < chunk.Positions.Length; i += 3)
                         if (chunk.Positions[i] == cx && chunk.Positions[i + 2] == cz) height = chunk.Positions[i + 1];
                 }
-                string modelPath = Path.Combine(dir, "warehouse.glb");
-                gltf = new GLTFast.GltfImport();
-                if (!await gltf.Load(new Uri(modelPath).AbsoluteUri)) throw new InvalidOperationException("Failed to load the GLB model.");
-                if (destroyed) return;
-                var holder = new GameObject("WarehousePrototype"); holder.transform.SetParent(transform, false);
-                holder.transform.position = new Vector3(cx, height, cz);
-                if (!await gltf.InstantiateMainSceneAsync(holder.transform)) throw new InvalidOperationException("Failed to instantiate the GLB model.");
-                if (!destroyed) status = "Тестовый рельеф, модель, камера и два исходных звука загружены. Вода, трава, оригинальные шейдеры и живой сервер ещё не перенесены.";
+                // Модель склада (warehouse.glb) больше не грузится: пакет glTFast
+                // убран из манифеста, постройки приходят через models.kst/resources.kst.
+                if (!destroyed) status = "Тестовый рельеф, камера и два исходных звука загружены. Модели мира - объект Reference World; вода, трава, оригинальные шейдеры и живой сервер ещё не перенесены.";
             }
             catch (Exception e) { if (!destroyed) { status = "Ошибка тестовой сцены. См. Console и README."; Debug.LogException(e); } }
         }
@@ -79,7 +73,6 @@ namespace KamenSerdtsa.Prototype
         void OnDestroy()
         {
             destroyed = true;
-            gltf?.Dispose();
             foreach (var mesh in meshes) if (mesh != null) Destroy(mesh);
             if (material != null) Destroy(material);
         }
