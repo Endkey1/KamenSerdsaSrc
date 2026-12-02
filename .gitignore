@@ -2,6 +2,7 @@ node_modules/
 *.log
 data/
 backup-key.txt
+firebase-config.js
 *.rar
 unity-prototype-output/
 unity-client/[Ll]ibrary/
