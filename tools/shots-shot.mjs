@@ -1,14 +1,19 @@
 // Скриншот из headless chromium (SwiftShader WebGL): токен → вход → фаза дня → камера → PNG.
-// Использование: PHASE_S=100 node shot.mjs out.png camX camZ
+// Два таба одного браузера (общий профиль/IndexedDB):
+//   A — «прогрев»: авторизация → buildThumbs рендерит объёмные иконки 3D-моделей
+//       в мини-рендерере → IndexedDB. Игровой rAF-цикл глушим, чтобы не жечь CPU.
+//   B — рабочий кадр: перезагрузка берёт иконки из кэша мгновенно (thumbs-ready
+//       сразу), HUD собирается с 3D-иконками; камера/фаза/снимок.
+// Использование: PHASE_S=4 node shot.mjs out.png camX camZ
 import { readFileSync } from 'node:fs';
 
 const out = process.argv[2] || '/tmp/shots/shot.png';
 const camX = Number(process.argv[3] || 1344), camZ = Number(process.argv[4] || 1385);
-const PHASE_S = Number(process.env.PHASE_S ?? 100);   // фаза суток (с от полуночи игровых суток 1200 с)
+const PHASE_S = Number(process.env.PHASE_S ?? 4);   // фаза суток (с от игровых суток 1200 с)
 
 const puppeteer = await import('puppeteer-core');
 const browser = await puppeteer.launch({
-  executablePath: '/tmp/chromium',
+  executablePath: '/tmp/bin/chromium',
   headless: 'shell',
   args: [
     '--no-sandbox', '--no-zygote', '--disable-setuid-sandbox',
@@ -17,18 +22,48 @@ const browser = await puppeteer.launch({
     '--font-render-hinting=none', '--disable-dev-shm-usage',
     '--window-size=1600,900'
   ],
-  env: { ...process.env, LD_LIBRARY_PATH: '/tmp/chrom-libs' },
+  env: { ...process.env, LD_LIBRARY_PATH: '/tmp/bin:/tmp/chrom-libs', VK_ICD_FILENAMES: '/tmp/bin/vk_swiftshader_icd.json' },
   defaultViewport: { width: 1600, height: 900 }
 });
+const token = JSON.parse(readFileSync('/tmp/shots/token.json', 'utf8')).token;
+
+// ---------- вкладка A: прогрев кэша объёмных иконок ----------
+{
+  const pa = await browser.newPage();
+  pa.on('pageerror', e => console.log('[A pageerror]', String(e).slice(0, 160)));
+  await pa.goto('http://localhost:3100', { waitUntil: 'domcontentloaded', timeout: 120000 });
+  await pa.evaluate((t) => { localStorage.setItem('rts_w2_token', t); localStorage.setItem('ng_rules_seen', '7'); }, token);
+  await pa.reload({ waitUntil: 'domcontentloaded' });
+  await pa.evaluate(async () => { window.G = (await import('/js/state.js')).G; window.__thumbsReady = false; window.addEventListener('thumbs-ready', () => { window.__thumbsReady = true; }, { once: true }); });
+  await pa.waitForFunction(() => window.G && window.G.scene && window.G.scene.world, { timeout: 300000, polling: 2000 });
+  console.log('[A] сцена создана — глушу игровой цикл, оставляю только thumbs');
+  await pa.evaluate(() => { window.requestAnimationFrame = () => 1; });   // цикл не пере-планируется
+  const t0 = Date.now();
+  let ready = false;
+  for (let i = 0; i < 60 && !ready; i++) {
+    ready = await pa.evaluate(() => window.__thumbsReady === true).catch(() => false);
+    if (!ready) {
+      const n = await pa.evaluate(async () => {
+        const { ICONS } = await import('/js/icons.js');
+        return Object.values(ICONS).filter(v => typeof v === 'string' && v.startsWith('blob:')).length;
+      }).catch(() => -1);
+      console.log('[A]', Math.round((Date.now() - t0) / 1000) + 's', 'иконок готово:', n);
+      await new Promise(r => setTimeout(r, 20000));
+    }
+  }
+  console.log('[A] кэш иконок готов:', ready, 'за', Math.round((Date.now() - t0) / 1000) + 's');
+  await pa.close();
+}
+
+// ---------- вкладка B: рабочий кадр ----------
 const page = await browser.newPage();
 page.on('pageerror', e => console.log('[pageerror]', String(e).slice(0, 200)));
-
-await page.goto('http://localhost:3100', { waitUntil: 'domcontentloaded', timeout: 60000 });
-const token = JSON.parse(readFileSync('/tmp/shots/token.json', 'utf8')).token;
+await page.goto('http://localhost:3100', { waitUntil: 'domcontentloaded', timeout: 120000 });
 await page.evaluate((t) => { localStorage.setItem('rts_w2_token', t); localStorage.setItem('quality', 'high'); localStorage.setItem('ng_rules_seen', '7'); }, token);
 await page.reload({ waitUntil: 'domcontentloaded' });
-await page.evaluate(async () => { window.G = (await import('/js/state.js')).G; });
-await page.waitForFunction(() => window.G && window.G.scene && window.G.scene.rig && window.G.scene.world, { timeout: 180000, polling: 1000 });
+console.log('страница загружена, перезагрузка с токеном');
+await page.evaluate(async () => { window.G = (await import('/js/state.js')).G; window.__thumbsReady = false; window.addEventListener('thumbs-ready', () => { window.__thumbsReady = true; }, { once: true }); });
+await page.waitForFunction(() => window.G && window.G.scene && window.G.scene.rig && window.G.scene.world, { timeout: 300000, polling: 2000 });
 await page.waitForFunction(() => window.G && window.G.me && window.G.me.baseId, { timeout: 120000, polling: 1000 });
 // WS должен быть жив (иначе баннер «Соединение потеряно» попадёт в кадр)
 for (let i = 0; i < 3; i++) {
@@ -39,7 +74,14 @@ for (let i = 0; i < 3; i++) {
   await page.evaluate(async () => { window.G = (await import('/js/state.js')).G; });
   await page.waitForFunction(() => window.G && window.G.socket && window.G.socket.connected, { timeout: 60000, polling: 1000 }).catch(() => {});
 }
-console.log('соединение живое');
+console.log('сцена готова');
+// ждём thumbs: из кэша должно прилететь за секунды
+await page.waitForFunction(() => window.__thumbsReady === true, { timeout: 600000, polling: 3000 }).catch(() => {});
+const ico = await page.evaluate(async () => {
+  const { ICONS } = await import('/js/icons.js');
+  return { blob: Object.values(ICONS).filter(v => typeof v === 'string' && v.startsWith('blob:')).length, ico3d: document.querySelectorAll('img.ico3d').length };
+}).catch(() => null);
+console.log('иконки в HUD:', JSON.stringify(ico));
 await page.evaluate((ph) => {
   const ng = document.getElementById('ngRules'); if (ng) ng.remove();
   if (window.G.hud) { window.G.hud.modalKind = null; const m = document.getElementById('modal'); if (m) m.classList.add('hidden'); }
@@ -62,7 +104,6 @@ await page.evaluate((ph) => {
 await page.evaluate(() => new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r))));   // 2 кадра — свет пересчитан
 const info = await page.evaluate(() => {
   const G = window.G;
-  const di = (typeof dayInfo === 'function') ? null : null;
   return { buildings: G.buildings.size, units: G.units ? G.units.size : -1, tier: G.scene.T ? G.scene.T.name : '?', ws: !!(G.socket && G.socket.connected), phase: (Date.now() + (globalThis.__ngDayShift || 0)) % 1200000 };
 });
 console.log('state:', JSON.stringify(info));
