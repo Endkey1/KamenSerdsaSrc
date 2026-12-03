@@ -276,6 +276,88 @@ export const PATCHES = [
       "    const goalR = Math.max(stopR, 0.01) + CELL * 0.8;\n    const goalR2 = goalR * goalR;\n    // старт в зоне достижимости цели и по прямой свободно (клеточный уровень, pad=0: ±pad-пробы\n    // у конечной точки ложно отклоняют линию при goal в упор) — идём в ТОЧКУ цели, а не в центр клетки\n    if ((sx - gx) * (sx - gx) + (sz - gz) * (sz - gz) <= goalR2 && this.lineClear(sx, sz, gx, gz, 0)) {\n      return { pts: [[gx, gz]], complete: true, expanded: 0 };\n    }",
     ]],
   },
+  // ==================== Шаг 7: территории (задачник, п.1–9) ====================
+  // ---- конфиг + чистая функция правил (одна и та же на сервере и клиенте, п.6) ----
+  {
+    file: 'public/shared/data.js',
+    desc: 'территории: конфиг TERR + чистая territoryErr (правила 2a–2c задачника)',
+    pairs: [[
+      "export const BASE_MIN_DIST = 100;",
+      "export const BASE_MIN_DIST = 100;\n\n// ==== Территории: влияние от построек и ядра; зоны НЕ эксклюзивные (задачник шаг 7) ====\nexport const TERR = {\n  R_BUILD: 40,        // зона влияния обычной построенной постройки\n  R_BUILD_CORE: 120,  // зона влияния ядра на 1 ур. (растёт +25/ур. как buildRadius)\n  R_BAN: 30,          // буфер: вся площадь не ближе R_BAN к вражеской постройке/ядру\n  R_CORE: 60,         // защищённая зона ядра (базы); строить внутри могут владелец и союзники\n  CORE_CAP: 0.45,     // R_core не больше этой доли дистанции до ближайшего чужого ядра\n  MIN_BASE_DIST: 130, // мин. дистанция НОВЫХ баз (2*R_core + запас); существующие не трогает\n};\n\n// Чистая проверка территории: samples — [x,z,...] углы+грани пятна; mine — зоны влияния\n// своих/союзных построек {x,z,r}; foes — вражеские {x,z,r,coreR} (coreR>0 только у ядра,\n// уже урезанный по CORE_CAP). Возвращает null или строку-причину отказа.\nexport function territoryErr(samples, mine, foes) {\n  // сначала конкретные запреты (2b/2c) — они понятнее «вне территории» (2a)\n  for (const f of foes) {\n    let inside = false, banned = false;\n    for (let k = 0; k < samples.length; k += 2) {\n      const dx = samples[k] - f.x, dz = samples[k + 1] - f.z;\n      const d = Math.sqrt(dx * dx + dz * dz);\n      if (f.coreR > 0 && d < f.coreR) { inside = true; break; }\n      if (d - f.r < TERR.R_BAN) banned = true;\n    }\n    if (inside) return 'В защищённой зоне чужого ядра';\n    if (banned) return 'Слишком близко к вражеской постройке (буфер ' + TERR.R_BAN + ' бл.)';\n  }\n  let ok = false;\n  for (let i = 0; i < mine.length && !ok; i++) {\n    const z = mine[i];\n    for (let k = 0; k < samples.length; k += 2) {\n      if ((samples[k] - z.x) * (samples[k] - z.x) + (samples[k + 1] - z.z) * (samples[k + 1] - z.z) <= z.r * z.r) { ok = true; break; }\n    }\n  }\n  if (!ok) return 'Вне вашей территории — стройте рядом со своими постройками или ядром';\n  return null;\n}",
+    ]],
+  },
+  // ---- сервер: импорт ----
+  {
+    file: 'server/game.js',
+    desc: 'территории: импорт TERR/territoryErr',
+    pairs: [[
+      "  BOSSES, BOSS_SPAWN, BOSS_ORDER, BOSS_SCALE, isBoss, FINAL, WIN_TROPHY, RESPAWN, SLIPPERS_MAX, isBallista, FINAL_PLACES, CATAPULT, PILE_TOP\n} from '../public/shared/data.js';",
+      "  BOSSES, BOSS_SPAWN, BOSS_ORDER, BOSS_SCALE, isBoss, FINAL, WIN_TROPHY, RESPAWN, SLIPPERS_MAX, isBallista, FINAL_PLACES, CATAPULT, PILE_TOP,\n  TERR, territoryErr\n} from '../public/shared/data.js';",
+    ]],
+  },
+  // ---- сервер: alliesOf/territoryZones/canPlaceTerritory/terrInfo (п.1,3,5,9) ----
+  {
+    file: 'server/game.js',
+    desc: 'территории: alliesOf/territoryZones/canPlaceTerritory/terrInfo',
+    pairs: [[
+      "  buildZones(p) {\n    const base = this.base(p); if (!base) return [];\n    const r = buildRadius(base.level), rw = whRadius(base.level);\n    const out = [{ x: base.x, z: base.z, r, rw }];\n    for (const b of this.outpostsOf(p)) if (b.built) out.push({ x: b.x, z: b.z, r: Math.round(r / 2), rw: Math.round(rw / 2), id: b.id });\n    return out;\n  }",
+      "  buildZones(p) {\n    const base = this.base(p); if (!base) return [];\n    const r = buildRadius(base.level), rw = whRadius(base.level);\n    const out = [{ x: base.x, z: base.z, r, rw }];\n    for (const b of this.outpostsOf(p)) if (b.built) out.push({ x: b.x, z: b.z, r: Math.round(r / 2), rw: Math.round(rw / 2), id: b.id });\n    return out;\n  }\n  // ---- территории (задачник шаг 7): влияние от построек и ядра ----\n  alliesOf(uid) {\n    const g = this.groupOf(uid);\n    return new Set(g && g.members.length ? g.members : [uid]);\n  }\n  territoryZones(p) {\n    const allies = this.alliesOf(p.uid);\n    const mine = [], foes = [];\n    for (const b of this.buildings.values()) {\n      if (!b.built) continue;   // недострои влияния не дают\n      const isBase = b.type === 'base';\n      const def = BUILDINGS[b.type];\n      if (!isBase && !def) continue;\n      const own = b.owner === p.uid || allies.has(b.owner);   // п.5: союзники делят территорию\n      const s = this.shapeOf(b);\n      const edge = s.shape === 'rect' ? Math.hypot(s.w, s.d) / 2 : (s.r || 1);\n      let r;\n      if (isBase) r = TERR.R_BUILD_CORE + (buildRadius(b.level || 1) - buildRadius(1));   // ядро влиятельнее; рост с уровнем — как buildRadius\n      else if (def && def.outpost) { const op = this.players.get(b.owner); r = Math.round(buildRadius(op ? this.level(op) : 1) / 2); }\n      else r = TERR.R_BUILD;\n      if (own) mine.push({ x: b.x, z: b.z, r });\n      else foes.push({ x: b.x, z: b.z, r: edge, coreR: isBase ? TERR.R_CORE : 0, owner: b.owner });\n    }\n    // п.3: R_core ядра не больше 0.45 дистанции до ближайшего чужого ему ядра\n    for (const f of foes) {\n      if (f.coreR <= 0) continue;\n      let m = 1e9;\n      for (const b2 of this.buildings.values()) {\n        if (b2.type !== 'base' || !b2.built || b2.owner === f.owner || this.alliesOf(b2.owner).has(f.owner)) continue;\n        m = Math.min(m, dist(b2.x, b2.z, f.x, f.z));\n      }\n      if (m < 1e9) f.coreR = Math.min(f.coreR, TERR.CORE_CAP * m);\n    }\n    return { mine, foes };\n  }\n  canPlaceTerritory(p, samples) {\n    const z = this.territoryZones(p);\n    return territoryErr(samples, z.mine, z.foes);\n  }\n  terrInfo(p) { return this.territoryZones(p); }",
+    ]],
+  },
+  // ---- сервер: validPlacement — склады держат прежний баланс, остальное идёт в territoryErr ----
+  {
+    file: 'server/game.js',
+    desc: 'территории: validPlacement — склады на прежнем whRadius, остальные через territoryErr',
+    pairs: [[
+      "    else if (type !== 'sapling_plant') {\n      // радиус строительства: вокруг базы и вокруг аванпостов (у аванпоста — половина радиуса базы)\n      const zones = this.buildZones(p);\n      if (!zones.some(zn => dist(x, z, zn.x, zn.z) <= (def.warehouse ? zn.rw : zn.r))) {\n        const lim = def.warehouse ? whRadius(base.level) : buildRadius(base.level);\n        return def.warehouse ? 'Склады на ' + base.level + ' уровне базы ставятся не дальше ' + lim + ' блоков от неё (у аванпоста — ' + Math.round(lim / 2) + ')' : 'Слишком далеко от базы (радиус строительства ' + lim + ' бл., у аванпоста — ' + Math.round(lim / 2) + ')';\n      }\n    }",
+      "    else if (def.warehouse) {\n      // склады: прежний баланс (не дальше whRadius от базы/аванпоста); территория — общая проверка ниже\n      const zones = this.buildZones(p);\n      if (!zones.some(zn => dist(x, z, zn.x, zn.z) <= zn.rw)) {\n        const lim = whRadius(base.level);\n        return 'Склады на ' + base.level + ' уровне базы ставятся не дальше ' + lim + ' блоков от неё (у аванпоста — ' + Math.round(lim / 2) + ')';\n      }\n    }",
+    ]],
+  },
+  // ---- сервер: сама проверка территории по площади (после сэмплов пятна) ----
+  {
+    file: 'server/game.js',
+    desc: 'территории: canPlaceTerritory по сэмплам пятна в validPlacement',
+    pairs: [[
+      "    const samples = shape.shape === 'rect' ? this.nav.rectSamples(x, z, shape.w, shape.d, rot) : this.nav.circleSamples(x, z, shape.r);",
+      "    const samples = shape.shape === 'rect' ? this.nav.rectSamples(x, z, shape.w, shape.d, rot) : this.nav.circleSamples(x, z, shape.r);\n    if (type !== 'sapling_plant') { const terr = this.canPlaceTerritory(p, samples); if (terr) return terr; }   // территории: п.2a–2c",
+    ]],
+  },
+  // ---- сервер: п.7 — мин. дистанция НОВЫХ баз ----
+  {
+    file: 'server/game.js',
+    desc: 'территории: мин. дистанция новых баз 2*R_core+запас',
+    pairs: [[
+      "      if (b && dist(b.x, b.z, x, z) < BASE_MIN_DIST) return 'Слишком близко к базе игрока ' + q.name + ' (минимум ' + BASE_MIN_DIST + ' блоков)';",
+      "      const minBD = Math.max(BASE_MIN_DIST, TERR.MIN_BASE_DIST);   // п.7 задачника: 2*R_core + запас\n      if (b && dist(b.x, b.z, x, z) < minBD) return 'Слишком близко к базе игрока ' + q.name + ' (минимум ' + minBD + ' блоков)';",
+    ]],
+  },
+  // ---- сервер: списки территорий клиенту (подсказка + отрисовка, п.6/8; поле не ломает старых клиентов) ----
+  {
+    file: 'server/game.js',
+    desc: 'территории: поле terr в состоянии игрока',
+    pairs: [[
+      "      zones: this.buildZones(p), outposts: this.outpostsOf(p).length, peace: this.peaceInfo(p),",
+      "      zones: this.buildZones(p), terr: this.terrInfo(p), outposts: this.outpostsOf(p).length, peace: this.peaceInfo(p),",
+    ]],
+  },
+  // ---- клиент: импорт ----
+  {
+    file: 'public/js/placement.js',
+    desc: 'территории: импорт territoryErr в клиент',
+    pairs: [[
+      "import { BUILDINGS, CARRIAGES, K, NODE, WORLD_SIZE, BUILD_RADIUS, WAREHOUSE_RADIUS, BASE_MIN_DIST, BASE_RADIUS, rotWorldToLocal, whRadius, buildRadius, OUTPOST, boxOf, boxSamples, isDigMine } from '../shared/data.js';",
+      "import { BUILDINGS, CARRIAGES, K, NODE, WORLD_SIZE, BUILD_RADIUS, WAREHOUSE_RADIUS, BASE_MIN_DIST, BASE_RADIUS, rotWorldToLocal, whRadius, buildRadius, OUTPOST, boxOf, boxSamples, isDigMine, territoryErr } from '../shared/data.js';",
+    ]],
+  },
+  // ---- клиент: подсказка той же функцией (п.6) ----
+  {
+    file: 'public/js/placement.js',
+    desc: 'территории: клиентская подсказка через territoryErr',
+    pairs: [[
+      "  } else if (!isDigMine(type)) {\n    // зоны строительства: база + аванпосты (половина радиуса базы)\n    const zones = (G.me && G.me.zones && G.me.zones.length) ? G.me.zones : [{ x: base.x, z: base.z, r: buildRadius(base.level), rw: whRadius(base.level) }];\n    if (!zones.some(zn => Math.hypot(x - zn.x, z - zn.z) <= (def.warehouse ? zn.rw : zn.r))) {\n      const lim = def.warehouse ? whRadius(base.level) : buildRadius(base.level);\n      return def.warehouse ? 'Склады на ' + base.level + ' уровне базы ставятся не дальше ' + lim + ' блоков от неё (у аванпоста — ' + Math.round(lim / 2) + ')' : 'Слишком далеко от базы или аванпоста';\n    }\n  }",
+      "  } else if (!isDigMine(type)) {\n    if (def.warehouse) {\n      // склады: прежний баланс от базы/аванпостов\n      const zones = (G.me && G.me.zones && G.me.zones.length) ? G.me.zones : [{ x: base.x, z: base.z, rw: whRadius(base.level) }];\n      if (!zones.some(zn => Math.hypot(x - zn.x, z - zn.z) <= zn.rw)) {\n        const lim = whRadius(base.level);\n        return 'Склады на ' + base.level + ' уровне базы ставятся не дальше ' + lim + ' блоков от неё (у аванпоста — ' + Math.round(lim / 2) + ')';\n      }\n    } else {\n      // территории: та же чистая функция, что на сервере (списки с сервера — G.me.terr)\n      const terr = G.me && G.me.terr;\n      if (terr) {\n        const shape0 = CARRIAGES[type] ? { shape: 'circle', r: def.r } : def;\n        const fsamples = shape0.shape === 'rect' ? rectSamples(x, z, shape0.w, shape0.d, rot) : circleSamples(x, z, shape0.r);\n        const terrE = territoryErr(fsamples, terr.mine, terr.foes);\n        if (terrE) return terrE;\n      }\n    }\n  }",
+    ]],
+  },
 ];
 
 // Применяет все патчи; возвращает список фактически применённых описаний.
