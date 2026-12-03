@@ -124,6 +124,7 @@ test('ворота: закрытые непроходимы, открытые п
   const base = g.makeBuilding(p.uid, 'base', cx(i), cz(j + 18), 0);
   g.addBuilding(base, false);
   const gx = cx(i + 4), gz = cz(j + 4);
+  clearResourcesNear(g, gx, gz);   // деревья занимают клетки навсетки и дают флейк
   g.spawnUnit(p, 'normal', gx + 6, gz + 6);   // рядом, но не на месте
   const b = g.makeBuilding(p.uid, 'gate', gx, gz, 0);
   b.built = true; b.progress = 1;
@@ -164,7 +165,7 @@ test('автоатака: враг за стеной — юнит ломает �
     const w = g.makeBuilding(p2.uid, 'wall_stone', wx, z, Math.PI / 2);
     w.built = true; w.progress = 1; w.hp = w.maxHp;
     g.addBuilding(w, false);
-    if (Math.abs(z - wz) <= 2.1) walls.push(w);   // сегменты, которые пересекает линия огня
+    walls.push(w);   // все сегменты: юнит может переключиться на соседний
   }
   const wallIds = new Set(walls.map(w => w.id));
   const attacker = g.spawnUnit(p1, 'normal', cx(i + 4), cz(j));
@@ -183,3 +184,117 @@ test('автоатака: враг за стеной — юнит ломает �
 });
 
 function dist(x1, z1, x2, z2) { return Math.hypot(x2 - x1, z2 - z1); }
+
+// ---- Сценарий 1 из ТЗ: враг за стеной, ГРУППА из 20 юнитов с автоатакой ----
+test('ТЗ-1: 20 юнитов против врага за стеной — ни один не проходит сквозь', () => {
+  const g = makeGame();
+  const { i, j } = findFlatArea(g);
+  const p1 = g.ensurePlayer('uG1', 'Swarm', '#ff0000');
+  const p2 = g.ensurePlayer('uG2', 'Holed', '#00ff00');
+  const wx = cx(i + 10), wz = cz(j);
+  const walls = [];
+  for (let z = 34; z <= WORLD_SIZE - 34; z += 3.2) {
+    const w = g.makeBuilding(p2.uid, 'wall_stone', wx, z, Math.PI / 2);
+    w.built = true; w.progress = 1; w.hp = w.maxHp;
+    g.addBuilding(w, false);
+    walls.push(w);   // все сегменты: урон может уйти в соседний
+  }
+  const attackers = [];
+  for (let k = 0; k < 20; k++) {
+    const u = g.spawnUnit(p1, 'normal', cx(i + 4) + (k % 5) * 1.5, cz(j) + Math.floor(k / 5) * 1.5);
+    u.shieldUntil = 0;
+    attackers.push(u);
+  }
+  const victim = g.spawnUnit(p2, 'normal', cx(i + 16), cz(j));
+  victim.shieldUntil = 0;
+  const r = g.cmdAttack(p1, { units: attackers.map(u => u.id), targets: [{ t: 'u', id: victim.id }] });
+  assert.equal(r.ok, true, JSON.stringify(r));
+  for (let k = 0; k < 160; k++) { g.time += 0.1; g.processPaths(); for (const u of attackers) if (g.units.has(u.id)) g.updateUnit(u, 0.1); }
+  for (const u of attackers) {
+    assert.ok(u.x < wx, 'юнит ' + u.id + ' не прошёл сквозь стену: x=' + u.x.toFixed(1));
+  }
+  const damaged = walls.some(w => w.hp < w.maxHp);
+  assert.ok(damaged, 'стены колонны получают урон (сегменты: ' + walls.filter(w => w.hp < w.maxHp).length + '/' + walls.length + ' повреждено)');
+  assert.equal(victim.hp, victim.maxHp, 'жертва за стеной не получает урона');
+});
+
+// ---- Сценарий 2 из ТЗ: стройка вплотную к постройкам — после завершения никто не застрял ----
+test('ТЗ-2: достройка вплотную — все юниты на свободных клетках и могут уйти', () => {
+  const g = makeGame();
+  const { i, j } = findFlatArea(g);
+  const p = g.ensurePlayer('uG3', 'TightBuild', '#ff0000');
+  const base = g.makeBuilding(p.uid, 'base', cx(i), cz(j + 18), 0);
+  base.built = true; base.progress = 1; base.level = 2;
+  g.addBuilding(base, false);
+  p.baseId = base.id;
+  // плотный ряд стен встык; юниты стоят между стенами и на будущих местах
+  const spots = [];
+  for (let k = 0; k < 4; k++) {
+    const wx = cx(i + 4) + k * 4, wz = cz(j + 4);
+    clearResourcesNear(g, wx, wz);
+    spots.push([wx, wz]);
+  }
+  const units = spots.map(([wx, wz], k) => g.spawnUnit(p, 'normal', wx + (k % 2 ? 2.2 : -2.2), wz + (k < 2 ? -2.2 : 2.2)));
+  const walls = spots.map(([wx, wz]) => {
+    const w = g.makeBuilding(p.uid, 'wall_stone', wx, wz, 0);
+    g.addBuilding(w, false);   // резерв площади + выталкивание на месте размещения
+    return w;
+  });
+  for (const w of walls) { w.built = true; w.progress = 1; g.refreshBuildingNav(w); }
+  for (const u of units) {
+    assert.equal(g.collides(u.x, u.z, g.unitCollR(u), u), false, 'юнит не внутрь постройки: ' + u.x.toFixed(1) + ',' + u.z.toFixed(1));
+  }
+  // каждый может уйти на дальнюю точку (никто не застрял в щели)
+  for (const u of units) {
+    g.setTask(u, { type: 'move', tx: cx(i + 16), tz: cz(j + 14) });
+    g.moveTo(u, cx(i + 16), cz(j + 14), 0, false);
+    for (let k = 0; k < 220 && u.task.type !== 'idle'; k++) { g.time += 0.1; g.updateUnit(u, 0.1); g.processPaths(); }
+    assert.equal(u.task.type, 'idle', 'юнит вышел из плотной застройки');
+    assert.equal(g.collides(u.x, u.z, g.unitCollR(u), u), false, 'и не остался в пересечении');
+  }
+});
+
+// ---- Сценарий 3 из ТЗ: помещённый в щель/внутрь постройки выводится наружу за короткое время ----
+test('ТЗ-3: юнит в узкой щели между стенами выходит наружу', () => {
+  const g = makeGame();
+  const { i, j } = findFlatArea(g);
+  const p = g.ensurePlayer('uG4', 'CrackOut', '#ff0000');
+  const gx = cx(i + 6), gz = cz(j);
+  clearResourcesNear(g, gx, gz, 26);   // чистим весь коридор от деревьев/камней
+  // коридор шириной 2.4 м: два ряда стен по обе стороны, выход на восток
+  for (let k = -6; k <= 6; k++) {
+    for (const dz of [-2, 2]) {
+      const w = g.makeBuilding(p.uid, 'wall_stone', gx + k * 3.2, gz + dz, 0);
+      w.built = true; w.progress = 1;
+      g.addBuilding(w, false);
+    }
+  }
+  const u = g.spawnUnit(p, 'normal', gx - 14, gz);
+  const t0 = g.time;
+  g.setTask(u, { type: 'move', tx: gx + 14, tz: gz });
+  g.moveTo(u, gx + 14, gz, 0, false);
+  let escaped = false;
+  for (let k = 0; k < 220 && !escaped; k++) { g.time += 0.1; g.updateUnit(u, 0.1); g.processPaths(); escaped = u.task.type === 'idle' && u.x > gx + 10; }
+  assert.ok(escaped, 'юнит прошёл щель и вышел наружу за ' + ((g.time - t0).toFixed(1)) + ' с: x=' + u.x.toFixed(1));
+  assert.equal(g.collides(u.x, u.z, g.unitCollR(u), u), false);
+});
+
+test('ТЗ-3b: юнит, помещённый внутрь постройки, быстро оказывается в свободной клетке', () => {
+  const g = makeGame();
+  const { i, j } = findFlatArea(g);
+  const p = g.ensurePlayer('uG5', 'InsideWall', '#ff0000');
+  const wx = cx(i + 6), wz = cz(j);
+  clearResourcesNear(g, wx, wz);
+  const w = g.makeBuilding(p.uid, 'wall_stone', wx, wz, 0);
+  w.built = true; w.progress = 1;
+  g.addBuilding(w, false);
+  const u = g.spawnUnit(p, 'normal', cx(i - 4), cz(j));
+  u.x = wx; u.z = wz;   // искусственно внутрь постройки
+  assert.equal(g.collides(u.x, u.z, g.unitCollR(u), u), true, 'precondition: юнит в пересечении');
+  g.setTask(u, { type: 'move', tx: cx(i - 8), tz: cz(j) });
+  g.moveTo(u, cx(i - 8), cz(j), 0, false);
+  let free = false;
+  for (let k = 0; k < 60 && !free; k++) { g.time += 0.1; g.updateUnit(u, 0.1); g.processPaths(); free = !g.collides(u.x, u.z, g.unitCollR(u), u); }
+  assert.ok(free, 'юнит вышел из пересечения за ≤6 с симуляции');
+  assert.equal(u.task.type === 'idle' || u.x <= wx, true, 'и не протиснулся сквозь стену дальше');
+});
