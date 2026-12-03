@@ -91,8 +91,12 @@ try {
   }
   // 3) все правки веб-версии сверх RAR (идемпотентно, см. tools/setup/apply-web-patches.mjs)
   const { applyWebPatches } = await import('./apply-web-patches.mjs');
-  const applied = applyWebPatches(target);
-  console.log(applied.length ? 'Патчи веб-версии применены:\n  - ' + applied.join('\n  - ') : 'Патчи веб-версии: все правки уже в файлах.');
+  if (process.env.SKIP_WEB_PATCHES === '1') {
+    console.log('  - SKIP_WEB_PATCHES=1: веб-патчи не применялись (состояние «до», для скриншотов)');
+  } else {
+    const applied = applyWebPatches(target);
+    console.log(applied.length ? 'Патчи веб-версии применены:\n  - ' + applied.join('\n  - ') : 'Патчи веб-версии: все правки уже в файлах.');
+  }
   console.log('node_modules из архива не ставятся — зависимости устанавливает npm ci.');
   console.log('Извлечены и секреты (data/, backup-key.txt, firebase-config.js): они закрыты .gitignore, публиковать их нельзя.');
 } finally { rmSync(tmp, { recursive: true, force: true }); }
