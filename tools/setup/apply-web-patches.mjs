@@ -162,6 +162,120 @@ export const PATCHES = [
       ],
     ],
   },
+  // ---- Проблема 1: сквозь стены (радиус-чувствительные прямые пути + безопасный выход из застревания) ----
+  {
+    file: 'server/pathcore.js',
+    desc: 'lineClear/findPath/solve: допуск под радиус юнита',
+    pairs: [
+      [
+        "  lineClear(x1, z1, x2, z2) {",
+        "  lineClear(x1, z1, x2, z2, pad = 0.45) {",
+      ],
+      [
+        "      if (!this.passable(x + 0.45, z) || !this.passable(x - 0.45, z) || !this.passable(x, z + 0.45) || !this.passable(x, z - 0.45)) return false;",
+        "      if (!this.passable(x + pad, z) || !this.passable(x - pad, z) || !this.passable(x, z + pad) || !this.passable(x, z - pad)) return false;",
+      ],
+      [
+        "  findPath(sx, sz, gx, gz, stopR = 0, maxExpand = 24000) {",
+        "  findPath(sx, sz, gx, gz, stopR = 0, maxExpand = 24000, pad = 0.45) {",
+      ],
+      [
+        "      while (j > i && !this.lineClear(anchor[0], anchor[1], pts[j][0], pts[j][1])) j--;",
+        "      while (j > i && !this.lineClear(anchor[0], anchor[1], pts[j][0], pts[j][1], pad)) j--;",
+      ],
+      [
+        "    const r = this.findPath(q.sx, q.sz, q.gx, q.gz, q.stopR, reach ? 400000 : (q.maxExpand || 30000));",
+        "    const r = this.findPath(q.sx, q.sz, q.gx, q.gz, q.stopR, reach ? 400000 : (q.maxExpand || 30000), q.pad || 0.45);",
+      ],
+    ],
+  },
+  {
+    file: 'server/game.js',
+    desc: 'Проблема 1: прямой путь и обход с радиусом; безопасный выход из застревания (только в реально свободную клетку); pad в очередь путей',
+    pairs: [
+      [
+        "  unitCollR(u) { return Math.min(0.85, UNIT_RADIUS * u.scale); }",
+        "  unitCollR(u) { return Math.min(0.85, UNIT_RADIUS * u.scale); }\n  // допуск сглаживания/прямых путей под радиус конкретного едока (юнит или повозка)\n  padOf(e) { return e.cls !== undefined ? Math.max(0.45, this.unitCollR(e)) : 1.05; }",
+      ],
+      [
+        "    if (d < 24 && this.nav.lineClear(u.x, u.z, x, z) && this.nav.passable(x, z)) { u.path = [[x, z]]; return; }",
+        "    if (d < 24 && this.nav.lineClear(u.x, u.z, x, z, Math.max(0.45, this.unitCollR(u))) && this.nav.passable(x, z)) { u.path = [[x, z]]; return; }",
+      ],
+      [
+        "      else if (this.collides(e.x, e.z, r, e) && (e.elevated === -1 ? this.deck.walkable(nx, nz) : this.nav.walkOk(nx, nz))) { e.x = nx; e.z = nz; } // выход из застревания",
+        "      else if (this.collides(e.x, e.z, r, e)) {\n      // выход из застревания: только в реально свободное место (построения учитываются),\n      // иначе «по terrain» сквозь стены\n      if (e.elevated === -1) { if (this.deck.walkR(nx, nz, r * 0.8)) { e.x = nx; e.z = nz; } }\n      else { const np = this.nav.nearestPassable(e.x, e.z, 6); if (np && !this.collides(np[0], np[1], r, e)) { e.x = np[0]; e.z = np[1]; } }\n    }",
+      ],
+      [
+        "      if (this.collides(x, z, r, e) || !this.nav.lineClear(e.x, e.z, x, z)) continue;",
+        "      if (this.collides(x, z, r, e) || !this.nav.lineClear(e.x, e.z, x, z, Math.max(0.45, r))) continue;",
+      ],
+      [
+        "        if (dist(e.x, e.z, pts[i][0], pts[i][1]) < 50 && nav.lineClear(e.x, e.z, pts[i][0], pts[i][1])) { k = i; break; }",
+        "        if (dist(e.x, e.z, pts[i][0], pts[i][1]) < 50 && nav.lineClear(e.x, e.z, pts[i][0], pts[i][1], this.padOf(e))) { k = i; break; }",
+      ],
+      [
+        "        const P = S.findPending(e);\n        if (P) { P.followers.push(e); e._preq = P.q.id; continue; }\n        const q = { id: S.seq++, sx: e.x, sz: e.z, gx: e.goal.x, gz: e.goal.z, stopR: e.goal.r, ver: this.nav.ver[0], maxExpand: e.passengers ? 40000 : 30000 };",
+        "        const P = S.findPending(e);\n        if (P && Math.abs((P.q.pad || 0.45) - this.padOf(e)) < 0.05) { P.followers.push(e); e._preq = P.q.id; continue; }\n        const q = { id: S.seq++, sx: e.x, sz: e.z, gx: e.goal.x, gz: e.goal.z, stopR: e.goal.r, pad: this.padOf(e), ver: this.nav.ver[0], maxExpand: e.passengers ? 40000 : 30000 };",
+      ],
+      [
+        "        const r = this.nav.findPath(e.x, e.z, e.goal.x, e.goal.z, e.goal.r, e.passengers ? 30000 : far ? 20000 : 7000);",
+        "        const r = this.nav.findPath(e.x, e.z, e.goal.x, e.goal.z, e.goal.r, e.passengers ? 30000 : far ? 20000 : 7000, this.padOf(e));",
+      ],
+    ],
+  },
+  // ---- Проблема 1 (автоатака) + Проблема 3 (без шторма перепланирований) ----
+  {
+    file: 'server/game.js',
+    desc: 'автоатака: недостижимая цель — бить блокирующую стену или держать позицию; путь «как можно ближе» не зацикливается',
+    pairs: [
+      [
+        "      if (!u.goal || dist(u.goal.x, u.goal.z, gx, gz) > Math.max(2.5, d * 0.3) || (!u.pathWait && u.path && u.pi >= u.path.length)) this.moveTo(u, gx, gz, stop, tgtDeck);\n      this.followPath(u, speed, dt, r);\n    }\n  }",
+        "      const holdOk = this.time >= (t.holdT || 0);   // в окне удержания не перезаказываем путь: unreach-конец должен дойти до проверки ниже\n      if ((!u.goal && holdOk) || (u.goal && dist(u.goal.x, u.goal.z, gx, gz) > Math.max(2.5, d * 0.3)) || (!u.pathWait && u.path && u.pi >= u.path.length && holdOk && !u.unreach)) this.moveTo(u, gx, gz, stop, tgtDeck);\n      if (this.followPath(u, speed, dt, r) && this.distTo(u, e) > range && holdOk) {\n        // путь закончился, а цель всё ещё вне досягаемости (за стеной/в кармане): атакуем блокирующую\n        // вражескую постройку на линии либо держим осадное положение — без шторма перепланирований\n        t.holdT = this.time + 2;\n        const blk = this.firstBlocker(u, e);\n        if (blk && !(t.cur.t === 'b' && t.cur.id === blk.id)) {\n          t.cur = { t: 'b', id: blk.id };\n          if (g && !g.targets.some(x => x.t === 'b' && x.id === blk.id)) { g.targets.unshift(t.cur); g.foes.add(blk.owner); }\n        }\n        u.goal = null; u.path = null; u.unreach = false; u.st = ST.IDLE;\n      }\n      if (t.cur.t === 'b' && !u.goal && this.distTo(u, e) > range) this.stepToward(u, e.x, e.z, speed, dt, r);   // дожимаем к постройке: допуск прихода пути (goal.r+0.6) шире радиуса атаки\n    }\n  }\n  // первая вражеская постройка, перекрывающая линию к цели (стена/ворота на пути)\n  firstBlocker(u, e) {\n    const dx = e.x - u.x, dz = e.z - u.z;\n    const len = Math.hypot(dx, dz);\n    if (len < 1.5) return null;\n    const steps = Math.min(48, Math.ceil(len / 1.2));\n    for (let s = 1; s <= steps; s++) {\n      const x = u.x + dx * s / steps, z = u.z + dz * s / steps;\n      this.obs.query(x, z, 0.4, this.tmp2);\n      for (const o of this.tmp2) {\n        if (!o.type || o.owner === undefined || o.owner === u.owner || LINEAR.has(o.type)) continue;\n        if (!this.blocks(o)) continue;\n        if (this.distToB(o, x, z) >= 0.7) continue;\n        if (this.atPeace(u.owner, o.owner) || this.shieldLeft(o) > 0) continue;\n        return o;\n      }\n    }\n    return null;\n  }",
+      ],
+      [
+        "    if (e.pi >= e.path.length) {\n      const d = dist(e.x, e.z, e.goal.x, e.goal.z);\n      if (d <= e.goal.r + 0.6 || e.path.length === 0) return true;",
+        "    if (e.pi >= e.path.length) {\n      const d = dist(e.x, e.z, e.goal.x, e.goal.z);\n      if (d <= e.goal.r + 0.6 || e.path.length === 0) return true;\n      if (e.unreach) { e.unreach = false; return true; }   // путь лучший из возможных — не молотим перепланированиями в упор",
+      ],
+    ],
+  },
+  // ---- Проблема 2: стройка резервирует площадь с момента размещения ----
+  {
+    file: 'server/game.js',
+    desc: 'резерв площади стройки (navWant) + запрет установки, пока на месте юниты',
+    pairs: [
+      [
+        "  shouldBlockDeck(b) {\n    if (b.ey === undefined) return false;\n    const d = BUILDINGS[b.type];\n    if (!d || d.passable) return false;\n    if (d.gate && b.open) return false;\n    return true;\n  }",
+        "  shouldBlockDeck(b) {\n    if (b.ey === undefined) return false;\n    const d = BUILDINGS[b.type];\n    if (!d || d.passable) return false;\n    if (d.gate && b.open) return false;\n    return true;\n  }\n  // постройки, занимающие навсетку сразу при размещении (резерв площади стройки),\n  // а не только после достройки: blocks() остаётся боевым правилом (недострой — не цель)\n  navWant(b) {\n    if (LINEAR.has(b.type) || isDigMine(b.type)) return false;\n    if (b.ey !== undefined || b.sup !== undefined || b.chain) return false;\n    const d = BUILDINGS[b.type];\n    if (!d) return false;\n    if (d.passable || d.legless) return false;\n    if (d.gate && b.open) return false;\n    return true;\n  }",
+      ],
+      [
+        "    if (this.blocks(b)) { this.navApply(b, 1); this.pushUnitsOut(b); }",
+        "    if (this.navWant(b)) { this.navApply(b, 1); this.pushUnitsOut(b); }   // резерв площади с момента размещения",
+      ],
+      [
+        "  refreshBuildingNav(b) {\n    const want = this.blocks(b);",
+        "  refreshBuildingNav(b) {\n    const want = this.navWant(b);   // резерв держится и на стройке; снятие — только для проходных (открытые ворота, платформы)",
+      ],
+      [
+        "    const isDeck = !!def.deck, isLadder = type === 'ladder';",
+        "    // стройка с момента размещения резервирует площадь: пока на ней стоят юниты — размещение запрещено\n    if (info.ey === undefined && !CARRIAGES[type]) {\n      const wb = { type, ey: undefined, sup: undefined, chain: undefined, open: false };\n      if (this.navWant(wb)) {\n        for (const u of this.units.values()) {\n          if (u.inC || u.elevated) continue;\n          if (u.owner === WILD) continue;   // дикие уйдут сами: резерв их вытолкнет\n          if (shape.shape === 'rect') {\n            const [lx, lz] = rotWorldToLocal(u.x - x, u.z - z, rot);\n            if (Math.abs(lx) <= shape.w / 2 + 0.35 && Math.abs(lz) <= shape.d / 2 + 0.35) return 'На месте стройки стоят юниты — уведите их и попробуйте снова';\n          } else if (dist(u.x, u.z, x, z) < shape.r + 0.5) return 'На месте стройки стоят юниты — уведите их и попробуйте снова';\n        }\n      }\n    }\n    const isDeck = !!def.deck, isLadder = type === 'ladder';",
+      ],
+      [
+        "        if (dd < 1.2 || (isDig && dd < 3)) {",
+        "        if (dd < 1.2 || (isDig && dd < 3) || (u.pathPart && dd < 3.2)) {   // у зарезервированной стройки строим с периметра",
+      ],
+    ],
+  },
+  // ---- Пр.1/Пр.3: цель в зоне достижимости и по прямой свободно — путь к ТОЧКЕ цели.
+  // Иначе A* при CELL=2 возвращает центр стартовой клетки (goalR поглощает клетку) и юнит
+  // ходит кругами рядом с целью (стена в упор), не входя в радиус атаки ----
+  {
+    file: 'server/pathcore.js',
+    desc: 'pathcore: короткий путь к точке цели в зоне достижимости (goalR поглощает клетку при CELL=2)',
+    pairs: [[
+      "    const goalR = Math.max(stopR, 0.01) + CELL * 0.8;\n    const goalR2 = goalR * goalR;",
+      "    const goalR = Math.max(stopR, 0.01) + CELL * 0.8;\n    const goalR2 = goalR * goalR;\n    // старт в зоне достижимости цели и по прямой свободно (клеточный уровень, pad=0: ±pad-пробы\n    // у конечной точки ложно отклоняют линию при goal в упор) — идём в ТОЧКУ цели, а не в центр клетки\n    if ((sx - gx) * (sx - gx) + (sz - gz) * (sz - gz) <= goalR2 && this.lineClear(sx, sz, gx, gz, 0)) {\n      return { pts: [[gx, gz]], complete: true, expanded: 0 };\n    }",
+    ]],
+  },
 ];
 
 // Применяет все патчи; возвращает список фактически применённых описаний.
