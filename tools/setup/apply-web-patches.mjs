@@ -358,6 +358,41 @@ export const PATCHES = [
       "  } else if (!isDigMine(type)) {\n    if (def.warehouse) {\n      // склады: прежний баланс от базы/аванпостов\n      const zones = (G.me && G.me.zones && G.me.zones.length) ? G.me.zones : [{ x: base.x, z: base.z, rw: whRadius(base.level) }];\n      if (!zones.some(zn => Math.hypot(x - zn.x, z - zn.z) <= zn.rw)) {\n        const lim = whRadius(base.level);\n        return 'Склады на ' + base.level + ' уровне базы ставятся не дальше ' + lim + ' блоков от неё (у аванпоста — ' + Math.round(lim / 2) + ')';\n      }\n    } else {\n      // территории: та же чистая функция, что на сервере (списки с сервера — G.me.terr)\n      const terr = G.me && G.me.terr;\n      if (terr) {\n        const shape0 = CARRIAGES[type] ? { shape: 'circle', r: def.r } : def;\n        const fsamples = shape0.shape === 'rect' ? rectSamples(x, z, shape0.w, shape0.d, rot) : circleSamples(x, z, shape0.r);\n        const terrE = territoryErr(fsamples, terr.mine, terr.foes);\n        if (terrE) return terrE;\n      }\n    }\n  }",
     ]],
   },
+  // ---- п.8: отрисовка зон территорий в режиме строительства ----
+  {
+    file: 'public/js/scene.js',
+    desc: 'п.8: слой зон территорий (зелёная заливка+граница, красный буфер/чужое ядро, серое пятно) — один слой, вне стройки скрыт',
+    pairs: [
+      [
+        "import { PALETTE, WORLD_SIZE, K, NODE, dayInfo } from '../shared/data.js';",
+        "import { PALETTE, WORLD_SIZE, K, NODE, dayInfo, TERR } from '../shared/data.js';",
+      ],
+      [
+        "import { treeGeometries, rockGeometries, createMineModel, createBridgeModel, cloudGeometry, vcMat, rockMat, GB, treeMat, treeDepthMat, bushMat, bushDepthMat, windUniforms, heartMat } from './models.js';",
+        "import { treeGeometries, rockGeometries, createMineModel, createBridgeModel, cloudGeometry, vcMat, rockMat, GB, treeMat, treeDepthMat, bushMat, bushDepthMat, windUniforms, heartMat, conformRing, disposeObject3D } from './models.js';",
+      ],
+      [
+        "export class GameScene {\n  constructor(canvas, world) {\n    this.world = world;",
+        "export class GameScene {\n  // ---- п.8: зоны территорий в режиме строительства — один слой; вне стройки скрыт (Правило №1).\n  // terr — G.me.terr с сервера ({ mine: [{x,z,r}], foes: [{x,z,r,coreR}] }). Ключ = состав зон:\n  // слой перестраивается только когда сервер прислал другой набор. Рельеф учитывается conformRing'ом.\n  setTerrZonesVisible(v, terr) {\n    this.tzVisible = !!v;\n    if (!v) {\n      if (this.tz) { disposeObject3D(this.tz); this.scene.remove(this.tz); this.tz = null; this.tzKey = ''; }\n      return;\n    }\n    if (!terr) return;\n    const key = terr.mine.length + '|' + terr.foes.length + '|' + JSON.stringify(terr.mine) + '|' + JSON.stringify(terr.foes);\n    if (this.tz && this.tzKey === key) return;\n    if (this.tz) { disposeObject3D(this.tz); this.scene.remove(this.tz); }\n    this.tz = this.buildTerrZones(terr);\n    this.tzKey = key;\n    this.scene.add(this.tz);\n  }\n  buildTerrZones(terr) {\n    const W = this.world, grp = new THREE.Group();\n    // объединение кругов: круг, целиком покрытый другим кругом того же класса, не рисуем —\n    // иначе десятки полупрозрачных слоёв стекаются и мерцают (z-fighting по триангуляции)\n    const maximal = (arr) => arr.filter((a, i) => !arr.some((b, j) => j !== i && (b.r > a.r || (b.r === a.r && j < i)) && Math.hypot(a.x - b.x, a.z - b.z) + a.r <= b.r + 0.5));\n    terr = { mine: maximal(terr.mine), foes: maximal(terr.foes) };\n    const mk = (r, x, z, color, opacity, inner) => {\n      if (!(r > 0.4)) return;\n      const phi = inner ? 1 : Math.max(1, Math.ceil(r / 3));   // радиальное дробление — кольцо ложится на склон без провалов\n      const geo = new THREE.RingGeometry(inner || 0.02, r, 72, phi).rotateX(-Math.PI / 2);\n      geo.translate(x, 0, z);\n      conformRing(geo, (px, pz) => W.height(px, pz), 0.22);\n      const mesh = new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ color, transparent: true, opacity, depthWrite: false, side: THREE.DoubleSide }));\n      mesh.renderOrder = 8;\n      grp.add(mesh);\n    };\n    for (const z0 of terr.mine) { mk(z0.r, z0.x, z0.z, 0x6dff8a, 0.13); mk(z0.r, z0.x, z0.z, 0xa8ffc0, 0.8, z0.r - 1.2); }   // зелёная заливка + яркая граница (полоса 1.2 м)\n    for (const f of terr.foes) {\n      const rb = f.r + TERR.R_BAN;   // красный буфер: ближе R_BAN от края чужой постройки ставить нельзя\n      if (f.coreR > 0) {\n        if (f.coreR < rb) { mk(rb, f.x, f.z, 0xff5a5a, 0.16); mk(rb, f.x, f.z, 0xff7a7a, 0.55, rb - 1.2); }\n        mk(f.coreR, f.x, f.z, 0xff2e2e, 0.26); mk(f.coreR, f.x, f.z, 0xff6a6a, 0.7, f.coreR - 1.2);\n      } else { mk(rb, f.x, f.z, 0xff5a5a, 0.2); mk(rb, f.x, f.z, 0xff7a7a, 0.55, rb - 1.2); }\n      mk(f.r, f.x, f.z, 0x9aa0a8, 0.2);   // серое пятно — сама чужая постройка\n    }\n    return grp;\n  }\n  constructor(canvas, world) {\n    this.world = world;",
+      ],
+    ],
+  },
+  {
+    file: 'public/js/input.js',
+    desc: 'п.8: показ слоя зон в режимах стройки/базы/тропы/моста, скрытие при выходе',
+    pairs: [[
+      "    document.getElementById('basePick').classList.toggle('hidden', !(m && m.type === 'base'));",
+      "    document.getElementById('basePick').classList.toggle('hidden', !(m && m.type === 'base'));\n    // п.8: зоны территорий видны только в режимах размещения (Правило №1: обычный вид не меняется)\n    if (G.scene && G.scene.setTerrZonesVisible) G.scene.setTerrZonesVisible(!!(m && ['build', 'base', 'path', 'bridge'].includes(m.type)), G.me && G.me.terr);",
+    ]],
+  },
+  {
+    file: 'public/js/main.js',
+    desc: 'п.8: обновление слоя зон, когда сервер прислал новый terr, пока слой показан',
+    pairs: [[
+      "    if (!G.hud) return;\n    G.hud.onMe();",
+      "    if (!G.hud) return;\n    G.hud.onMe();\n    if (G.scene && G.scene.tzVisible && G.scene.setTerrZonesVisible) G.scene.setTerrZonesVisible(true, G.me && G.me.terr);   // п.8: живое обновление зон",
+    ]],
+  },
 ];
 
 // Применяет все патчи; возвращает список фактически применённых описаний.

@@ -10,6 +10,10 @@ import { readFileSync } from 'node:fs';
 const out = process.argv[2] || '/tmp/shots/shot.png';
 const camX = Number(process.argv[3] || 1344), camZ = Number(process.argv[4] || 1385);
 const PHASE_S = Number(process.env.PHASE_S ?? 4);   // фаза суток (с от игровых суток 1200 с)
+const DIST = Number(process.env.DIST ?? 95);        // дистанция камеры
+const PITCH = Number(process.env.PITCH ?? 0.62);    // наклон камеры
+const YAW = process.env.YAW ? Number(process.env.YAW) : Math.PI * 0.25;
+const BUILD_SHOT = process.env.BUILD_SHOT || '';    // путь второго снимка: режим стройки с зонами (п.8)
 
 const puppeteer = await import('puppeteer-core');
 const browser = await puppeteer.launch({
@@ -87,11 +91,11 @@ await page.evaluate((ph) => {
   if (window.G.hud) { window.G.hud.modalKind = null; const m = document.getElementById('modal'); if (m) m.classList.add('hidden'); }
   window.G.scene.setQuality('high');   // SwiftShader авто-детект даёт low — ставим «Высокое» принудительно
 }, PHASE_S);
-await page.evaluate((x, z) => {
+await page.evaluate((x, z, dist, pitch, yaw) => {
   const r = window.G.scene.rig;
   r.goal.set(x, 0, z); r.target.set(x, 0, z);
-  r.gYaw = r.yaw = Math.PI * 0.25; r.gPitch = r.pitch = 0.62; r.gDist = r.dist = 95;
-}, camX, camZ);
+  r.gYaw = r.yaw = yaw; r.gPitch = r.pitch = pitch; r.gDist = r.dist = dist;
+}, camX, camZ, DIST, PITCH, YAW);
 await new Promise(r => setTimeout(r, 6000));   // сглаживание камеры + тени
 // фаза суток ставится ПОСЛЕДНЕЙ (setQuality и lerp съедают десятки секунд); чистим тосты от баннера обрыва
 await page.evaluate((ph) => {
@@ -109,4 +113,17 @@ const info = await page.evaluate(() => {
 console.log('state:', JSON.stringify(info));
 await page.screenshot({ path: out });
 console.log('saved', out);
+if (BUILD_SHOT) {
+  // п.8: режим стройки — призрак + слой зон территорий
+  await page.evaluate(() => {
+    const G = window.G;
+    G.input.mouse.x = window.innerWidth * 0.54; G.input.mouse.y = window.innerHeight * 0.44;
+    G.input.startPlacement('workbench');
+    const box = document.getElementById('toasts'); if (box) box.innerHTML = '';
+  });
+  await new Promise(r => setTimeout(r, 7000));   // призрак проверяется каждые 60 мс + лерп камеры долетает
+  await page.screenshot({ path: BUILD_SHOT });
+  console.log('saved build-mode', BUILD_SHOT);
+  await page.evaluate(() => window.G.input.setMode(null));
+}
 await browser.close();

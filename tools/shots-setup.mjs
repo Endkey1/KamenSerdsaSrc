@@ -15,6 +15,17 @@ const token = await new Promise((res, rej) => {
   });
 });
 socket.close();
+// противник для демонстрации чужих зон (п.8)
+{
+  const s2 = io('http://localhost:' + PORT, { transports: ['websocket'] });
+  await new Promise((res, rej) => {
+    const t = setTimeout(() => rej(new Error('Foe: аутентификация не ответила')), 20000);
+    s2.once('auth:ok', () => { clearTimeout(t); res(); });
+    s2.emit('auth:register', { name: 'Foe24680', pass: 'secret2', color: '#3b7dd8' }, () => {});
+    s2.emit('auth:login', { name: 'Foe24680', pass: 'secret2' }, (r) => { if (!r || !r.ok) console.error('Foe login:', JSON.stringify(r)); });
+  });
+  s2.close();
+}
 const T = typeof token === 'object' ? token : { token: null };
 console.log('auth ok:', JSON.stringify(T).slice(0, 40) + '...');
 
@@ -38,6 +49,17 @@ const setup = `
     for (let k = 0; k < 5; k++) game.spawnUnit(p, 'normal', 1546 + k * 2.2, 1560 + (k % 2) * 1.5);
   }
   for (const u of game.units.values()) if (u.owner === p.uid) { u.task = { type: 'idle' }; u.goal = null; u.path = null; u.st = 0; }
+  const foe = [...game.players.values()].find(p => p.name === 'Foe24680');
+  if (!foe) throw new Error('противник не найден');
+  if (!game.base(foe)) {
+    const fb = game.makeBuilding(foe.uid, 'base', 1560, 1746, 0);
+    fb.built = true; fb.progress = 1; fb.level = 1;
+    game.addBuilding(fb);
+    foe.baseId = fb.id; foe.needsBase = false;
+    const fwb = game.makeBuilding(foe.uid, 'workbench', 1550, 1640, 0);
+    fwb.built = true; fwb.progress = 1;
+    game.addBuilding(fwb);
+  }
   game.saveAll(true);
   return { buildings: game.buildings.size, units: [...game.units.values()].filter(u => u.owner === p.uid).length };
 `;
