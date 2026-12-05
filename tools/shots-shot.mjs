@@ -14,6 +14,7 @@ const DIST = Number(process.env.DIST ?? 95);        // дистанция кам
 const PITCH = Number(process.env.PITCH ?? 0.62);    // наклон камеры
 const YAW = process.env.YAW ? Number(process.env.YAW) : Math.PI * 0.25;
 const BUILD_SHOT = process.env.BUILD_SHOT || '';    // путь второго снимка: режим стройки с зонами (п.8)
+const BUILD_TYPE = process.env.BUILD_TYPE || 'workbench';   // что ставим во втором снимке
 
 const puppeteer = await import('puppeteer-core');
 const browser = await puppeteer.launch({
@@ -115,12 +116,12 @@ await page.screenshot({ path: out });
 console.log('saved', out);
 if (BUILD_SHOT) {
   // п.8: режим стройки — призрак + слой зон территорий
-  await page.evaluate(() => {
+  await page.evaluate((bt) => {
     const G = window.G;
     G.input.mouse.x = window.innerWidth * 0.54; G.input.mouse.y = window.innerHeight * 0.44;
-    G.input.startPlacement('workbench');
+    if (bt === 'base') G.input.setMode({ type: 'base' }); else G.input.startPlacement(bt);
     const box = document.getElementById('toasts'); if (box) box.innerHTML = '';
-  });
+  }, BUILD_TYPE);
   await new Promise(r => setTimeout(r, 7000));   // призрак проверяется каждые 60 мс + лерп камеры долетает
   await page.screenshot({ path: BUILD_SHOT });
   console.log('saved build-mode', BUILD_SHOT);
