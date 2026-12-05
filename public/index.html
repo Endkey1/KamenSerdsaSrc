@@ -1,0 +1,115 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<title>Камень сердца</title>
+<link rel="icon" type="image/png" sizes="32x32" href="/assets/icons/favicon-32.png">
+<link rel="icon" type="image/png" sizes="256x256" href="/assets/icons/icon-256.png">
+<link rel="apple-touch-icon" href="/assets/icons/apple-touch-icon.png">
+<meta name="theme-color" content="#0d3b34">
+<link rel="stylesheet" href="/css/fonts.css">
+<link rel="stylesheet" href="/css/style.css">
+<link rel="stylesheet" href="/css/remaster.css">
+<link rel="stylesheet" href="/css/newgame.css">
+<script type="importmap">
+{ "imports": {
+    "three": "/vendor/three/build/three.module.js",
+    "three/addons/": "/vendor/three/examples/jsm/"
+} }
+</script>
+</head>
+<body>
+<canvas id="gl"></canvas>
+<canvas id="overlay"></canvas>
+<div id="selbox"></div>
+
+<!-- ======================= ЭКРАН ВХОДА ======================= -->
+<div id="auth" class="screen">
+  <div class="auth-card">
+    <div class="logo">
+      <img src="/assets/icons/icon-256.png" width="64" height="64" alt="" style="border-radius:14px;filter:drop-shadow(0 4px 14px rgba(40,220,255,.35))">
+      <div><h1>Камень сердца</h1><p>Многопользовательская стратегия выживания</p><span class="preview-tag">Онлайн-стратегия</span></div>
+    </div>
+    <div class="tabs" id="authTabs">
+      <button data-t="login" class="on">Вход</button>
+      <button data-t="register">Регистрация</button>
+    </div>
+    <form id="authForm" autocomplete="on">
+      <label>Никнейм<input id="aName" maxlength="16" autocomplete="username" required></label>
+      <label>Пароль<input id="aPass" type="password" maxlength="64" autocomplete="current-password" required></label>
+      <div id="colorRow" class="color-row hidden"><span>Цвет фракции</span><div id="colors"></div></div>
+      <button type="submit" class="btn primary wide" id="aSubmit">Войти</button>
+    </form>
+    <div class="or"><span>или</span></div>
+    <button class="btn wide google" id="gBtn"></button>
+    <div id="gNameBox" class="hidden">
+      <p class="hint">Новый аккаунт Google: придумайте никнейм и выберите цвет</p>
+      <label>Никнейм<input id="gName" maxlength="16"></label>
+      <div class="color-row"><span>Цвет фракции</span><div id="gColors"></div></div>
+      <button class="btn primary wide" id="gConfirm">Продолжить</button>
+    </div>
+    <div id="authErr" class="err"></div>
+    <div id="authInfo" class="hint hidden"></div>
+    <div class="restore-row"><button type="button" class="linkbtn" id="restoreBtn">Восстановить аккаунт из файла резервной копии</button><input type="file" id="restoreFile" accept=".rtssave,.txt" hidden></div>
+  </div>
+</div>
+
+<div id="loading" class="screen hidden"><div class="spinner"></div><p id="loadText">Генерация мира…</p></div>
+
+<!-- ======================= HUD ======================= -->
+<div id="hud" class="hidden">
+  <div id="resBar"></div>
+  <div id="topRight">
+    <button class="tbtn" id="bChat" title="Чат (общий / союзники / группа)"><span class="ico"></span><b id="chatBadge" class="hidden">0</b></button>
+    <button class="tbtn" id="bOnline" title="Игроки и союзники"><span class="ico"></span><b id="onlineCount">0</b></button>
+    <button class="tbtn" id="bTrade" title="Рынок"><span class="ico"></span></button>
+    <button class="tbtn" id="bAch" title="Достижения"><span class="ico"></span></button>
+    <button class="tbtn" id="bUnits" title="Юниты"><span class="ico"></span><span class="lbl">Юниты</span></button>
+    <button class="tbtn" id="bSettings" title="Настройки"><span class="ico"></span></button>
+  </div>
+  <div id="netStat" class="hidden" title="Состояние соединения с сервером"></div>
+  <div id="chatBox" class="hidden">
+    <div class="chatHead">
+      <span class="chatGrip" title="Перетащить чат по сетке (двойной клик — сброс)">⋮⋮</span>
+      <div class="chatTabs" id="chatTabs">
+        <button data-ch="global" class="on">Общий</button>
+        <button data-ch="allies">Союзники</button>
+        <button data-ch="group">Группа</button>
+      </div>
+      <button class="chatMin" id="chatClose" title="Скрыть чат">✕</button>
+    </div>
+    <div class="chatList" id="chatList"></div>
+    <form class="chatForm" id="chatForm">
+      <input id="chatInp" type="text" maxlength="240" placeholder="Написать в чат…" autocomplete="off">
+      <button type="submit" class="btn primary">Отпр.</button>
+    </form>
+  </div>
+  <div id="toasts"></div>
+  <div id="deadlyWarn" class="hidden"><div class="dwTitle">СМЕРТОНОСНЫЙ ЧАС</div><div class="dwTime" id="deadlyWarnT">01:00</div></div>
+  <div id="deadlyBanner" class="hidden"><div class="dbTitle">Уничтожь всех и захвати цивилизации!</div><div class="dbTime" id="deadlyBannerT">59:59</div></div>
+  <div id="modeHint" class="hidden"></div>
+  <div id="basePick" class="hidden">
+    <h2>Выберите место для базы</h2>
+    <p>Зоны ядер (максимальный уровень) не должны пересекаться и касаться; не в воде и не на крутом склоне. Зелёный — можно, красный — нельзя, пересечение зон — нельзя.</p>
+  </div>
+  <div id="panel">
+    <div id="ptabs">
+      <button data-tab="squad" class="on"><span class="ico"></span>Отряд</button>
+      <button data-tab="base"><span class="ico"></span>База</button>
+      <button data-tab="build"><span class="ico"></span>Строительство</button>
+      <button data-tab="craft"><span class="ico"></span>Крафт и снаряжение</button>
+      <button data-tab="res"><span class="ico"></span>Валюты</button>
+      <button id="pToggle" title="Скрыть / показать панель (Tab)"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M6 9l6 6 6-6" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg><span class="kbd">Tab</span></button>
+    </div>
+    <div id="pbody"></div>
+  </div>
+  <div id="inspect" class="hidden"></div>
+  <div id="tooltip" class="hidden"></div>
+  <div id="modal" class="hidden"><div class="mcard"><div class="mhead"><h3 id="mTitle"></h3><button class="x" id="mClose"></button></div><div id="mBody"></div></div></div>
+  <div id="achPop" class="hidden"></div>
+</div>
+
+<script type="module" src="/js/main.js"></script>
+</body>
+</html>

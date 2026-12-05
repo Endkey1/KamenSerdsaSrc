@@ -24,13 +24,9 @@ unity-client/Assets/StreamingAssets/KamenShots/
 unity-client/Assets/StreamingAssets/KamenShots.meta
 unity-client/Assets/StreamingAssets/Ultralight/fonts/
 unity-client/Assets/StreamingAssets/Ultralight/fonts.meta
-# Original browser game sources live in the RAR and are extracted locally by
-# tools/setup/extract-game.mjs; keep them out of the Unity branch.
-public/
-server/
-server.js
-package.json
-package-lock.json
-README.txt
-start.sh
-start-windows.bat
+# Sources of the browser game are tracked since the "sources in repo" commit:
+# extract-game.mjs extracts them from the RAR and apply-web-patches.mjs patches
+# them — running setup again yields exactly the committed content (git stays clean).
+# Secrets stay out: data/, backup-key.txt, firebase-config.js (entries above).
+# A fresh clone runs without them: the server auto-creates ./data and a local
+# backup key, and Google sign-in is disabled (firebase-config.js is optional).

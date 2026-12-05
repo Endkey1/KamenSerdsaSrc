@@ -454,6 +454,30 @@ export const PATCHES = [
       "// радиус строительства растёт с уровнем базы: 120 на 1 ур., +10/ур. -> 360 на 25-м (0.16.3+: было +25/ур. и 720 — вдвое больше)\nexport function buildRadius(l) { return 120 + (Math.max(1, Math.min(BASE_MAX_LEVEL, l || 1)) - 1) * 10; }",
     ]],
   },
+  // ---- firebase-config.js опционален: файл с ключами не публикуется в репозитории
+  // (секрет), а исходники теперь коммитятся — свежий клон обязан стартовать без него ----
+  {
+    file: 'server.js',
+    desc: 'firebase-config.js опционален: сервер стартует без файла ключей',
+    pairs: [[
+      "import { firebaseClientConfig } from './firebase-config.js';",
+      "// firebase-config.js содержит ключи и не публикуется в репозитории (см. .gitignore);\n// без него (свежий клон без tools/setup/extract-game.mjs) сервер стартует, вход через\n// Google отключён: клиент получает firebaseEnabled=false и показывает подсказку.\nlet firebaseClientConfig = {};\ntry { ({ firebaseClientConfig } = await import('./firebase-config.js')); } catch { /* ключей нет — работаем без Google-входа */ }",
+    ]],
+  },
+  {
+    file: 'server/db.js',
+    desc: 'firebase-config.js опционален: без ключей — локальное хранилище ./data',
+    pairs: [
+      [
+        "import { firebaseAdmin, firebaseClientConfig } from '../firebase-config.js';",
+        "// firebase-config.js содержит ключи и не публикуется в репозитории (см. .gitignore);\n// без него createStore() уходит в LocalStore (каталог ./data создаётся автоматически).\nlet firebaseAdmin = { serviceAccountPath: '' }, firebaseClientConfig = {};\ntry { ({ firebaseAdmin, firebaseClientConfig } = await import('../firebase-config.js')); } catch { /* ключей нет — локальное хранилище */ }",
+      ],
+      [
+        "  const p = path.resolve(ROOT, firebaseAdmin.serviceAccountPath);\n  if (fs.existsSync(p)) {",
+        "  if (!firebaseAdmin.serviceAccountPath) return null;   // файла ключей нет — сразу локальное хранилище\n  const p = path.resolve(ROOT, firebaseAdmin.serviceAccountPath);\n  if (fs.existsSync(p)) {",
+      ],
+    ],
+  },
 ];
 
 // Применяет все патчи; возвращает список фактически применённых описаний.
