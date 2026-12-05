@@ -1,67 +1,107 @@
 // Создание мира для скриншотов: регистрация Host13657 + сцена через DEV_HOOK.
-import { readFileSync, writeFileSync } from 'node:fs';
+// База и постройки противника ставятся ТОЛЬКО на сухую ровную землю (поиск
+// площадкой через nav.terrain/высоты) — в воде могут быть только мосты и балки.
+import { writeFileSync } from 'node:fs';
 
 const PORT = 3100;
 const { io } = await import('socket.io-client');
 
-const socket = io('http://localhost:' + PORT, { transports: ['websocket'] });
-const token = await new Promise((res, rej) => {
-  const t = setTimeout(() => rej(new Error('аутентификация не ответила')), 20000);
-  socket.once('auth:ok', (d) => { clearTimeout(t); res({ token: d.token, uid: d.uid }); });
-  // свежая база: сначала регистрация; занятый ник/нет аккаунта → логин
-  socket.emit('auth:register', { name: 'Host13657', pass: 'secret1', color: '#c96a3a' }, (r) => {
-    if (!r || (!r.ok && !r.taken)) console.error('register ack:', JSON.stringify(r));
-    socket.emit('auth:login', { name: 'Host13657', pass: 'secret1' }, (r2) => { if (!r2 || !r2.ok) console.error('login ack:', JSON.stringify(r2)); });
+function authIO(name, pass, color) {
+  const socket = io('http://localhost:' + PORT, { transports: ['websocket'] });
+  return new Promise((res, rej) => {
+    const t = setTimeout(() => rej(new Error(name + ': аутентификация не ответила')), 20000);
+    socket.once('auth:ok', (d) => { clearTimeout(t); res({ socket, token: d.token, uid: d.uid }); });
+    socket.emit('auth:register', { name, pass, color }, () => {});
+    socket.emit('auth:login', { name, pass }, (r) => { if (!r || !r.ok) console.error(name + ' login:', JSON.stringify(r)); });
   });
-});
-socket.close();
-// противник для демонстрации чужих зон (п.8)
-{
-  const s2 = io('http://localhost:' + PORT, { transports: ['websocket'] });
-  await new Promise((res, rej) => {
-    const t = setTimeout(() => rej(new Error('Foe: аутентификация не ответила')), 20000);
-    s2.once('auth:ok', () => { clearTimeout(t); res(); });
-    s2.emit('auth:register', { name: 'Foe24680', pass: 'secret2', color: '#3b7dd8' }, () => {});
-    s2.emit('auth:login', { name: 'Foe24680', pass: 'secret2' }, (r) => { if (!r || !r.ok) console.error('Foe login:', JSON.stringify(r)); });
-  });
-  s2.close();
 }
-const T = typeof token === 'object' ? token : { token: null };
+
+const host = await authIO('Host13657', 'secret1', '#c96a3a');
+host.socket.close();
+const foe = await authIO('Foe24680', 'secret2', '#3b7dd8');
+foe.socket.close();
+const T = { token: host.token };
 console.log('auth ok:', JSON.stringify(T).slice(0, 40) + '...');
 
 const setup = `
   const p = [...game.players.values()].find(p => p.name === 'Host13657');
   if (!p) throw new Error('игрок не найден');
-  if (!game.base(p)) {
-    const b = game.makeBuilding(p.uid, 'base', 1560, 1566, 0);
-    b.built = true; b.progress = 1; b.level = 2;
-    game.addBuilding(b);
-    p.baseId = b.id; p.needsBase = false;
-    // склады, мастерская, стены, башня — типичная застройка
-    const wh1 = game.makeBuilding(p.uid, 'wh_wood', 1538, 1552, 0); wh1.built = true; wh1.progress = 1; wh1.starter = true; game.addBuilding(wh1);
-    const wh2 = game.makeBuilding(p.uid, 'wh_stone', 1580, 1550, 0); wh2.built = true; wh2.progress = 1; game.addBuilding(wh2);
-    const wbn = game.makeBuilding(p.uid, 'workbench', 1546, 1584, 0); wbn.built = true; wbn.progress = 1; game.addBuilding(wbn);
-    const frn = game.makeBuilding(p.uid, 'furnace_basic', 1571, 1582, 0); frn.built = true; frn.progress = 1; game.addBuilding(frn);
-    for (let k = 0; k < 4; k++) {
-      const w = game.makeBuilding(p.uid, 'wall_stone', 1534 + k * 4, 1574, 0); w.built = true; w.progress = 1; game.addBuilding(w);
-    }
-    const tw = game.makeBuilding(p.uid, 'tower', 1588, 1566, 0); tw.built = true; tw.progress = 1; game.addBuilding(tw);
-    for (let k = 0; k < 5; k++) game.spawnUnit(p, 'normal', 1546 + k * 2.2, 1560 + (k % 2) * 1.5);
-  }
-  for (const u of game.units.values()) if (u.owner === p.uid) { u.task = { type: 'idle' }; u.goal = null; u.path = null; u.st = 0; }
   const foe = [...game.players.values()].find(p => p.name === 'Foe24680');
   if (!foe) throw new Error('противник не найден');
-  if (!game.base(foe)) {
-    const fb = game.makeBuilding(foe.uid, 'base', 1560, 1746, 0);
-    fb.built = true; fb.progress = 1; fb.level = 1;
-    game.addBuilding(fb);
+  // сухая ровная площадка: вся плита span×span — terrain==0, перепад высот мал, не монумент
+  const nav = game.nav, W = game.world;
+  const dry = (cx, cz, half, step) => {
+    let hmin = 1e9, hmax = -1e9;
+    for (let dj = -half; dj <= half; dj += step) for (let di = -half; di <= half; di += step) {
+      const c = nav.cellOf(cx + di, cz + dj);
+      if (c < 0 || nav.terrain[c] !== 0) return false;
+      const h = W.height(cx + di, cz + dj);
+      hmin = Math.min(hmin, h); hmax = Math.max(hmax, h);
+    }
+    return hmin >= 0.8 && hmax - hmin <= 3;
+  };
+  const findDry = (sx, sz, half) => {
+    if (!game.monBlockErr(sx, sz, 8) && dry(sx, sz, half, 3)) return { x: sx, z: sz };
+    for (let r = 6; r < 300; r += 6) for (let a = 0; a < 24; a++) {
+      const cx = sx + Math.cos(a / 24 * 6.2832) * r, cz = sz + Math.sin(a / 24 * 6.2832) * r;
+      if (game.monBlockErr(cx, cz, 8) === null && dry(cx, cz, half, 3)) return { x: cx, z: cz };
+    }
+    return null;
+  };
+  const put = (owner, type, x, z, lvl) => {
+    const b = game.makeBuilding(owner.uid, type, x, z, 0);
+    b.built = true; b.progress = 1; if (lvl) b.level = lvl;
+    game.addBuilding(b);
+    return b;
+  };
+  if (!game.base(p)) {
+    // база: сухая плита 29×29 (пятно базы + запас); постройки снапятся на сухие точки сами
+    const spot = findDry(1560, 1566, 14) || findDry(1344, 1344, 14);
+    if (!spot) throw new Error('не найдена сухая площадка под сцену');
+    console.log('[scene] сухая площадка: ' + Math.round(spot.x) + ',' + Math.round(spot.z));
+    const { x, z } = spot;
+    // ближайшая сухая точка (спираль до 16 м): для складов/мастерской/стен/башни
+    const snapDry = (px, pz) => {
+      if (nav.cellOf(px, pz) >= 0 && nav.terrain[nav.cellOf(px, pz)] === 0 && W.height(px, pz) >= 0.8) return { x: px, z: pz };
+      for (let r = 2; r <= 16; r += 2) for (let a = 0; a < 16; a++) {
+        const qx = px + Math.cos(a / 16 * 6.2832) * r, qz = pz + Math.sin(a / 16 * 6.2832) * r;
+        const c = nav.cellOf(qx, qz);
+        if (c >= 0 && nav.terrain[c] === 0 && W.height(qx, qz) >= 0.8) return { x: qx, z: qz };
+      }
+      return { x: px, z: pz };
+    };
+    const putDry = (owner, type, px, pz, lvl) => { const s = snapDry(px, pz); return put(owner, type, s.x, s.z, lvl); };
+    const base = put(p, 'base', x, z, 2);
+    p.baseId = base.id; p.needsBase = false;
+    putDry(p, 'wh_wood', x - 22, z - 14);
+    putDry(p, 'wh_stone', x + 20, z - 16);
+    putDry(p, 'workbench', x - 14, z + 18);
+    putDry(p, 'furnace_basic', x + 11, z + 16);
+    for (let k = 0; k < 4; k++) putDry(p, 'wall_stone', x - 26 + k * 4, z + 8);
+    putDry(p, 'tower', x + 28, z);
+    for (let k = 0; k < 5; k++) game.spawnUnit(p, 'normal', x - 14 + k * 2.2, z - 6 + (k % 2) * 1.5);
+    // противник: база ~180 м южнее (сухая точка), мастерская ~74 м от нашей базы (тоже суша)
+    const fspot = findDry(x, z + 180, 12) || findDry(x, z + 160, 12);
+    if (!fspot) throw new Error('не найдена сухая площадка под базу противника');
+    put(foe, 'base', fspot.x, fspot.z, 1);
+    foe.baseId = game.buildings.get(foe.baseId || '') ? foe.baseId : null;
+    const fb = [...game.buildings.values()].filter(b => b.owner === foe.uid && b.type === 'base').pop();
     foe.baseId = fb.id; foe.needsBase = false;
-    const fwb = game.makeBuilding(foe.uid, 'workbench', 1550, 1640, 0);
-    fwb.built = true; fwb.progress = 1;
-    game.addBuilding(fwb);
+    // мастерская противника: на луче база→(x, z+74), ищем сухую точку
+    let wspot = null;
+    for (let t = 74; t >= 42 && !wspot; t -= 4) wspot = (nav.cellOf(x, z + t) >= 0 && nav.terrain[nav.cellOf(x, z + t)] === 0 && game.monBlockErr(x, z + t, 4) === null && dry(x, z + t, 6, 3)) ? { x, z: z + t } : null;
+    if (!wspot) for (let r = 4; r < 120 && !wspot; r += 4) for (let a = 0; a < 24 && !wspot; a++) {
+      const wx = fspot.x + Math.cos(a / 24 * 6.2832) * r, wz = fspot.z + Math.sin(a / 24 * 6.2832) * r;
+      if (Math.hypot(wx - x, wz - z) < 42 || Math.hypot(wx - x, wz - z) > 120) continue;
+      if (nav.cellOf(wx, wz) >= 0 && nav.terrain[nav.cellOf(wx, wz)] === 0 && dry(wx, wz, 6, 3)) wspot = { x: wx, z: wz };
+    }
+    if (!wspot) throw new Error('не найдена сухая точка под мастерскую противника');
+    put(foe, 'workbench', wspot.x, wspot.z);
   }
+  for (const u of game.units.values()) if (u.owner === p.uid) { u.task = { type: 'idle' }; u.goal = null; u.path = null; u.st = 0; }
   game.saveAll(true);
-  return { buildings: game.buildings.size, units: [...game.units.values()].filter(u => u.owner === p.uid).length };
+  const fps = [...game.buildings.values()].filter(b => b.owner === foe.uid).map(b => b.type + '@' + Math.round(b.x) + ',' + Math.round(b.z));
+  return { buildings: game.buildings.size, units: [...game.units.values()].filter(u => u.owner === p.uid).length, foe: fps };
 `;
 
 const r = await fetch('http://localhost:' + PORT + '/__dev', { method: 'POST', body: setup });
