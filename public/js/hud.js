@@ -381,9 +381,20 @@ export class HUD {
   }
 
   // ------------------------------------------------ кнопки справа
-  bindTop() {
+  // Иконки нижних вкладок и кнопок справа — отдельным методом: объёмные превью
+  // готовятся позже (thumbs-ready), и после готовности подстановка повторяется.
+  applyStaticIcons() {
     const set = (id, ico) => { $(id).querySelector('.ico').innerHTML = ICONS[ico]; };
     set('bChat', 'chat'); set('bOnline', 'online'); set('bTrade', 'trade'); set('bAch', 'trophy'); set('bUnits', 'units'); set('bSettings', 'gear');
+    const ico = { squad: 'squad', base: 'heart', build: 'build', craft: 'craft', res: 'coins' };
+    for (const b of $('ptabs').children) {
+      if (!b.dataset.tab) continue;
+      b.querySelector('.ico').innerHTML = ICONS[ico[b.dataset.tab]];
+    }
+    $('mClose').innerHTML = ICONS.close;
+  }
+  bindTop() {
+    this.applyStaticIcons();
     $('bChat').onclick = () => this.toggleChat();
     $('bOnline').onclick = () => this.openModal('online');
     $('bTrade').onclick = () => this.openModal('trade');
@@ -392,14 +403,10 @@ export class HUD {
     $('bSettings').onclick = () => this.openModal('settings');
     this.bindChat();
     this.updateNetStat();
-    $('mClose').innerHTML = ICONS.close;
     $('mClose').onclick = () => this.closeModal();
     $('modal').onclick = (e) => { if (e.target.id === 'modal') this.closeModal(); };
-    const tabs = $('ptabs');
-    const ico = { squad: 'squad', base: 'heart', build: 'build', craft: 'craft', res: 'coins' };
-    for (const b of tabs.children) {
+    for (const b of $('ptabs').children) {
       if (!b.dataset.tab) continue;
-      b.querySelector('.ico').innerHTML = ICONS[ico[b.dataset.tab]];
       b.onclick = () => this.setTab(b.dataset.tab);
     }
     // скрытие нижней панели: кнопка-стрелка и клавиша Tab; состояние запоминается

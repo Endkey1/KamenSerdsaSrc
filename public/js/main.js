@@ -85,7 +85,7 @@ function onInit(d) {
     G.hud = new HUD(G.input);
     import('./newgame.js').then(m => m.initNewGame());
     // объёмные иконки из 3D-моделей (в фоне, после первого кадра)
-    setTimeout(() => import('./thumbs.js').then(m => m.buildThumbs(() => { try { G.hud.buildRes(); G.hud.updateRes(); G.hud.dirty = true; G.hud._lastHTML = null; G.hud.render(true); } catch (e) { console.warn(e); } })), 1500);
+    setTimeout(() => import('./thumbs.js').then(m => m.buildThumbs(() => { try { G.hud.applyStaticIcons(); G.hud.buildRes(); G.hud.updateRes(); G.hud.dirty = true; G.hud._lastHTML = null; G.hud.render(true); } catch (e) { console.warn(e); } })), 1500);
     sizeOverlay();
     window.addEventListener('resize', sizeOverlay);
     window.addEventListener('orientationchange', () => setTimeout(() => { G.scene.resize(); sizeOverlay(); }, 250));

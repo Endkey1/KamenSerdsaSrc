@@ -478,6 +478,31 @@ export const PATCHES = [
       ],
     ],
   },
+  // ---- объёмные иконки: вкладки и кнопки справа подставляются один раз при старте,
+  // а превью из 3D-моделей готовы позже (или мгновенно из кэша IndexedDB) — после
+  // thumbs-ready подстановку надо повторить, иначе «База»/«Валюты» остаются плоскими ----
+  {
+    file: 'public/js/hud.js',
+    desc: 'иконки вкладок/кнопок — applyStaticIcons, повторяется после thumbs-ready',
+    pairs: [
+      [
+        "  bindTop() {\n    const set = (id, ico) => { $(id).querySelector('.ico').innerHTML = ICONS[ico]; };\n    set('bChat', 'chat'); set('bOnline', 'online'); set('bTrade', 'trade'); set('bAch', 'trophy'); set('bUnits', 'units'); set('bSettings', 'gear');\n    $('bChat').onclick = () => this.toggleChat();",
+        "  // Иконки нижних вкладок и кнопок справа — отдельным методом: объёмные превью\n  // готовятся позже (thumbs-ready), и после готовности подстановка повторяется.\n  applyStaticIcons() {\n    const set = (id, ico) => { $(id).querySelector('.ico').innerHTML = ICONS[ico]; };\n    set('bChat', 'chat'); set('bOnline', 'online'); set('bTrade', 'trade'); set('bAch', 'trophy'); set('bUnits', 'units'); set('bSettings', 'gear');\n    const ico = { squad: 'squad', base: 'heart', build: 'build', craft: 'craft', res: 'coins' };\n    for (const b of $('ptabs').children) {\n      if (!b.dataset.tab) continue;\n      b.querySelector('.ico').innerHTML = ICONS[ico[b.dataset.tab]];\n    }\n    $('mClose').innerHTML = ICONS.close;\n  }\n  bindTop() {\n    this.applyStaticIcons();\n    $('bChat').onclick = () => this.toggleChat();",
+      ],
+      [
+        "    this.bindChat();\n    this.updateNetStat();\n    $('mClose').innerHTML = ICONS.close;\n    $('mClose').onclick = () => this.closeModal();\n    $('modal').onclick = (e) => { if (e.target.id === 'modal') this.closeModal(); };\n    const tabs = $('ptabs');\n    const ico = { squad: 'squad', base: 'heart', build: 'build', craft: 'craft', res: 'coins' };\n    for (const b of tabs.children) {\n      if (!b.dataset.tab) continue;\n      b.querySelector('.ico').innerHTML = ICONS[ico[b.dataset.tab]];\n      b.onclick = () => this.setTab(b.dataset.tab);\n    }",
+        "    this.bindChat();\n    this.updateNetStat();\n    $('mClose').onclick = () => this.closeModal();\n    $('modal').onclick = (e) => { if (e.target.id === 'modal') this.closeModal(); };\n    for (const b of $('ptabs').children) {\n      if (!b.dataset.tab) continue;\n      b.onclick = () => this.setTab(b.dataset.tab);\n    }",
+      ],
+    ],
+  },
+  {
+    file: 'public/js/main.js',
+    desc: 'после thumbs-ready обновить иконки вкладок/кнопок (applyStaticIcons)',
+    pairs: [[
+      "m.buildThumbs(() => { try { G.hud.buildRes(); G.hud.updateRes();",
+      "m.buildThumbs(() => { try { G.hud.applyStaticIcons(); G.hud.buildRes(); G.hud.updateRes();",
+    ]],
+  },
 ];
 
 // Применяет все патчи; возвращает список фактически применённых описаний.
