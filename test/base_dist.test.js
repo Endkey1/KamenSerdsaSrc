@@ -18,7 +18,8 @@ test('дистанция баз: зоны максимального уровн�
     const mkP = (uid, name) => ({ uid, name, color: '#c96a3a', inventory: {}, binv: {}, stats: {}, ach: {}, wins: [], squads: [], unitOrder: [], shards: 0, needsBase: true });
     const p1 = mkP('u1', 'First'); const p2 = mkP('u2', 'Second');
     g.players.set(p1.uid, p1); g.players.set(p2.uid, p2);
-    const expected = Math.max(100, TERR.MIN_BASE_DIST, 2 * (TERR.R_BUILD_CORE + (120 + 25 * 2 - 120)));
+    const { buildRadius } = await import('../public/shared/data.js');
+    const expected = Math.max(100, TERR.MIN_BASE_DIST, 2 * (TERR.R_BUILD_CORE + (buildRadius(TERR.MAX_LVL) - buildRadius(1))));
     // 1) «кто первый»: обе команды «одновременно» — сервер обработал p1, потом p2
     //    точки подбираем на плоской суше (окно поиска вокруг равнины)
     const flat = (() => {
