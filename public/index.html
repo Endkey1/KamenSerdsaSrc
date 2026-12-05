@@ -12,6 +12,8 @@
 <link rel="stylesheet" href="/css/style.css">
 <link rel="stylesheet" href="/css/remaster.css">
 <link rel="stylesheet" href="/css/newgame.css">
+<link rel="stylesheet" href="/css/v2.css" id="cssV2" disabled>
+<script>try { if (localStorage.getItem('uiSkin') === 'v2') document.getElementById('cssV2').disabled = false; } catch (e) { /* нет localStorage */ }</script>
 <script type="importmap">
 { "imports": {
     "three": "/vendor/three/build/three.module.js",

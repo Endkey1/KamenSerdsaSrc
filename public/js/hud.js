@@ -529,6 +529,11 @@ export class HUD {
       const el = e.target;
       if (el.dataset.inp === 'quality') { G.scene.setQuality(el.value); this.toast('Качество графики: ' + el.options[el.selectedIndex].text, 'info'); }
       if (el.dataset.inp === 'dof') G.scene.setDof(el.value);
+      if (el.dataset.inp === 'skin') {
+        try { localStorage.setItem('uiSkin', el.value); } catch (e) { /* нет localStorage */ }
+        const l = document.getElementById('cssV2'); if (l) l.disabled = el.value !== 'v2';
+        this.toast(el.value === 'v2' ? 'Оформление «Версия 2»: интерфейс обновился; мир станет новым после перезагрузки страницы (F5)' : 'Классическое оформление: интерфейс обновился; мир станет прежним после перезагрузки страницы (F5)', 'info');
+      }
       if (el.dataset.inp === 'eqchk') this.updateEquipCount();
       if (el.dataset.inp === 'allyMem') {
         if (!this._allySel) this._allySel = new Set();
@@ -1710,6 +1715,7 @@ export class HUD {
         <div class="slider">${ICONS.sound}<span>Звуки</span><input type="range" min="0" max="100" value="${Math.round(audio.sfxVol * 100)}" data-inp="sfx"></div>
         <div class="slider">${ICONS.gear}<span>Качество</span><select class="fld" data-inp="quality">${[['auto', 'Авто (под устройство, 60 FPS)'], ['high', 'Высокое'], ['medium', 'Среднее'], ['low', 'Низкое (жёсткие тени)'], ['ultra', 'Минимальное (без теней)']].map(([v, n]) => `<option value="${v}"${q === v ? ' selected' : ''}>${n}</option>`).join('')}</select></div>
         <div class="slider perfInfo">${ICONS.gear}<span>Сейчас</span><b class="perfNow">${this.perfText()}</b></div>
+        <div class="slider">${ICONS.edit}<span>Оформление</span><select class="fld" data-inp="skin">${[['classic', 'Классика (оригинал)'], ['v2', 'Версия 2 — новый стиль']].map(([v, n]) => `<option value="${v}"${(function () { try { return localStorage.getItem('uiSkin') === 'v2' ? 'v2' : 'classic'; } catch (e) { return 'classic'; } })() === v ? ' selected' : ''}>${n}</option>`).join('')}</select></div>
         <div class="slider">${ICONS.gear}<span>Размытие вдали</span><select class="fld" data-inp="dof">${[['off', 'Выключено (максимальная чёткость)'], ['soft', 'Слабое'], ['full', 'Сильное (как раньше)']].map(([v, n]) => `<option value="${v}"${G.scene.dof === v ? ' selected' : ''}>${n}</option>`).join('')}</select></div>
         <div class="sub" style="margin-bottom:10px">Разрешение картинки на ПК больше не занижается автоматически. Если FPS мало — выберите «Среднее» или «Низкое».</div>
         <div class="row" style="gap:8px;flex-wrap:wrap"><button class="btn" data-act="fullscreen">${ICONS.fullscreen}Полный экран</button><button class="btn" data-act="resetHudPos">Сбросить окна</button><button class="btn danger" data-act="logout">${ICONS.exit}Выйти из аккаунта</button></div>

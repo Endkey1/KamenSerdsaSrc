@@ -11,6 +11,18 @@ import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
 import { FXAAShader } from 'three/addons/shaders/FXAAShader.js';
 import { PALETTE, WORLD_SIZE, K, NODE, dayInfo, TERR } from '../shared/data.js';
+
+// ---- «Версия 2» оформления: тёплая насыщенная палитра мира. Переключатель — Настройки
+// → «Оформление» (localStorage uiSkin=v2). Классические значения выше не тронуты: assign
+// выполняется при загрузке модуля, до построения террейна/неба/воды (они читают PALETTE).
+export const SKIN2 = (() => { try { return localStorage.getItem('uiSkin') === 'v2'; } catch (e) { return false; } })();
+if (SKIN2) Object.assign(PALETTE, {
+  skyTop: 0x3d78c8, skyHorizon: 0xeccfa8, fog: 0xd9cdb8,
+  hemiSky: 0xd4e4ff, hemiGround: 0x6f8f4a,
+  grass: [0x84cf52, 0x74c447, 0x92d95f, 0x7cc74c],
+  grassDark: [0x4f9438, 0x5ca442, 0x4a8c34],
+  water: 0x45c8c0, waterDeep: 0x0f6494,
+});
 import { HM_STEP, HM_N, HM_V, smooth } from '../shared/terrain.js';
 import { DEVICE, TIERS, TIER_ORDER, autoTier } from './device.js';
 import { treeGeometries, rockGeometries, createMineModel, createBridgeModel, cloudGeometry, vcMat, rockMat, GB, treeMat, treeDepthMat, bushMat, bushDepthMat, windUniforms, heartMat, conformRing, disposeObject3D } from './models.js';
@@ -415,7 +427,7 @@ export class GameScene {
     renderer.shadowMap.type = this.T.soft ? THREE.PCFSoftShadowMap : THREE.PCFShadowMap;
     renderer.shadowMap.autoUpdate = false;   // обновляем вручную (на слабых — через кадр)
     renderer.toneMapping = THREE.ACESFilmicToneMapping;
-    renderer.toneMappingExposure = 1.0;
+    renderer.toneMappingExposure = SKIN2 ? 1.06 : 1.0;   // v2 — чуть ярче и теплее
     renderer.localClippingEnabled = true;
     const scene = this.scene = new THREE.Scene();
     scene.fog = new THREE.Fog(PALETTE.fog, 480, 4800);
@@ -559,11 +571,11 @@ export class GameScene {
   }
   buildLights() {
     // небесная заливка (холодная сверху, тёплый отражённый свет снизу) + тёплое солнце
-    const hemi = this.hemi = new THREE.HemisphereLight(0xc8e2ff, 0x86784f, 1.0);
+    const hemi = this.hemi = new THREE.HemisphereLight(SKIN2 ? 0xd8e6ff : 0xc8e2ff, SKIN2 ? 0x7a9a52 : 0x86784f, SKIN2 ? 1.12 : 1.0);
     this.scene.add(hemi);
-    const amb = new THREE.AmbientLight(0xbfd4ff, 0.12);
+    const amb = new THREE.AmbientLight(SKIN2 ? 0xcfd8ff : 0xbfd4ff, SKIN2 ? 0.16 : 0.12);
     this.scene.add(amb);
-    const sun = this.sun = new THREE.DirectionalLight(0xffe2b4, 2.95);
+    const sun = this.sun = new THREE.DirectionalLight(SKIN2 ? 0xfff3da : 0xffe2b4, SKIN2 ? 3.1 : 2.95);
     this.sunDir = new THREE.Vector3(-0.45, 0.62, 0.38).normalize();
     sun.castShadow = true;
     const sz = this.T.shadow;
@@ -664,8 +676,8 @@ export class GameScene {
     const geo = new THREE.PlaneGeometry(WORLD_SIZE * 5, WORLD_SIZE * 5, 160, 160).rotateX(-Math.PI / 2);
     const uniforms = THREE.UniformsUtils.merge([THREE.UniformsLib.fog, {
       uTime: { value: 0 }, tH: { value: null },
-      cShallow: { value: new THREE.Color(0x4fd6d2) }, cDeep: { value: new THREE.Color(0x13608f) },
-      cSky: { value: new THREE.Color(0xbfe0f2) }, cSun: { value: new THREE.Color(0xfff1d6) }, cFoam: { value: new THREE.Color(0xf4fbff) },
+      cShallow: { value: new THREE.Color(SKIN2 ? 0x49e0d2 : 0x4fd6d2) }, cDeep: { value: new THREE.Color(SKIN2 ? 0x0d5a94 : 0x13608f) },
+      cSky: { value: new THREE.Color(SKIN2 ? 0xd2ecf2 : 0xbfe0f2) }, cSun: { value: new THREE.Color(SKIN2 ? 0xfff4dc : 0xfff1d6) }, cFoam: { value: new THREE.Color(SKIN2 ? 0xf8feff : 0xf4fbff) },
       sunDir: { value: new THREE.Vector3(-0.45, 0.62, 0.38).normalize() }, uN: { value: N }, uStep: { value: HM_STEP }
     }]);
     uniforms.tH.value = tH;

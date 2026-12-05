@@ -1,0 +1,139 @@
+/* =====================================================================
+   «Камень Сердца — Версия 2»: самостоятельное оформление поверх ремастера.
+   Индиго-фиолетовое «аврора-стекло», бирюзово-мятные акценты, градиентные
+   рамки, кинематографическая виньетка. Включается в Настройках
+   (localStorage uiSkin=v2); оригинальное оформление не тронут.
+   ===================================================================== */
+:root {
+  --panel: linear-gradient(180deg, rgba(28, 25, 54, 0.88), rgba(15, 13, 32, 0.92));
+  --panelSolid: rgba(20, 18, 40, 0.94);
+  --panel2: rgba(170, 160, 255, 0.08);
+  --line: rgba(167, 156, 255, 0.12);
+  --lineHi: rgba(180, 170, 255, 0.22);
+  --text: #f2f1fc;
+  --mute: #9ba3c8;
+  --gold: #5fe0c8;
+  --gold2: #36b7a0;
+  --good: #6ee7a0;
+  --bad: #ff7a6e;
+  --warn: #ffc95e;
+  --accent: #9b8bff;
+  --r: 16px;
+  --shadow: 0 14px 36px rgba(3, 4, 16, 0.5), 0 1px 0 rgba(190, 180, 255, 0.09) inset;
+}
+
+/* кинематографическая виньетка по краям экрана */
+body::after {
+  content: ''; position: fixed; inset: 0; pointer-events: none; z-index: 3;
+  background: radial-gradient(ellipse 118% 108% at 50% 46%, transparent 58%, rgba(6, 5, 18, 0.42) 100%);
+}
+html.touch body::after { display: none; }
+
+/* ---------- поверхности: аврора-стекло с градиентной кромкой ---------- */
+.res, .tbtn, #panel, .mcard, #inspect, .toast, #modeHint, #basePick, #coordBar, .auth-card, #tooltip {
+  background: var(--panel);
+  border: 1px solid var(--line);
+  box-shadow: var(--shadow), 0 0 0 1px rgba(120, 105, 220, 0.05);
+  backdrop-filter: blur(10px) saturate(1.15); -webkit-backdrop-filter: blur(10px) saturate(1.15);
+}
+/* относительное позиционирование — только изначально статичным элементам:
+   оно нужно для градиентных кромок ::after; #panel/#inspect/#modeHint/#basePick
+   абсолютные в style.css — их позицию не трогаем (иначе панель уезжает наверх) */
+:where(.res, .mcard) { position: relative; }
+.res::after, #panel::after, .mcard::after, #inspect::after {
+  content: ''; position: absolute; inset: 0; border-radius: inherit; padding: 1px; pointer-events: none;
+  background: linear-gradient(155deg, rgba(95, 224, 200, 0.30), transparent 34%, transparent 66%, rgba(155, 139, 255, 0.30));
+  -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0); -webkit-mask-composite: xor; mask-composite: exclude;
+}
+html.touch .res, html.touch .tbtn, html.touch #panel, html.touch .mcard, html.touch #inspect { backdrop-filter: none; background: var(--panelSolid); }
+
+/* ---------- ресурсы ---------- */
+.res { border-radius: 13px; }
+.res .ri { background: radial-gradient(circle at 35% 30%, rgba(190, 175, 255, 0.20), rgba(10, 8, 26, 0.35) 72%); box-shadow: inset 0 0 0 1px rgba(190, 175, 255, 0.10); }
+.res.flash b { color: var(--gold); text-shadow: 0 0 12px rgba(95, 224, 200, 0.65); }
+.capbar i { background: linear-gradient(90deg, #36b7a0, #5fe0c8 55%, #b8f4e6); }
+
+/* ---------- кнопки справа ---------- */
+.tbtn:hover { border-color: rgba(95, 224, 200, 0.5); box-shadow: 0 10px 26px rgba(3, 4, 16, 0.5), 0 0 14px rgba(95, 224, 200, 0.16), 0 1px 0 rgba(190, 180, 255, 0.09) inset; }
+.tbtn b { color: var(--gold); }
+
+/* ---------- нижняя панель ---------- */
+#panel::before { background: linear-gradient(90deg, transparent, rgba(95, 224, 200, 0.6) 30%, rgba(155, 139, 255, 0.6) 70%, transparent); }
+#ptabs { background: rgba(8, 6, 22, 0.35); }
+#ptabs button.on { background: linear-gradient(180deg, rgba(95, 224, 200, 0.14), rgba(155, 139, 255, 0.07)); color: #fff; }
+#ptabs button.on::after { background: linear-gradient(90deg, var(--gold2), var(--gold) 55%, var(--accent)); box-shadow: 0 0 12px rgba(95, 224, 200, 0.75); }
+#ptabs button.on .ico svg { filter: drop-shadow(0 0 6px rgba(95, 224, 200, 0.55)); }
+#pbody { background: linear-gradient(180deg, rgba(120, 105, 220, 0.045), transparent 42%); }
+
+/* ---------- кнопки ---------- */
+.btn { border: 1px solid var(--lineHi); background: linear-gradient(180deg, rgba(170, 160, 255, 0.13), rgba(20, 16, 44, 0.30)); box-shadow: 0 3px 8px rgba(0, 0, 0, 0.3), inset 0 1px 0 rgba(190, 180, 255, 0.10); }
+.btn:hover { background: linear-gradient(180deg, rgba(190, 180, 255, 0.2), rgba(28, 22, 58, 0.32)); border-color: rgba(95, 224, 200, 0.4); }
+.btn.primary { background: linear-gradient(180deg, #43d2b8, #1f93ac); border-color: #7ce8d6; box-shadow: 0 4px 16px rgba(31, 147, 172, 0.45), inset 0 1px 0 rgba(255, 255, 255, 0.32); }
+.btn.primary:hover { background: linear-gradient(180deg, #43d2b8, #1f93ac); }
+.btn.good { background: linear-gradient(180deg, #52cf82, #2c9455); border-color: #84e8ac; box-shadow: 0 4px 14px rgba(44, 148, 85, 0.4), inset 0 1px 0 rgba(255, 255, 255, 0.26); }
+.btn.danger { background: linear-gradient(180deg, #e8655c, #b03a3e); border-color: #f6908c; box-shadow: 0 4px 14px rgba(176, 58, 62, 0.4), inset 0 1px 0 rgba(255, 255, 255, 0.26); }
+.btn.on { background: linear-gradient(180deg, #67ecd4, #2fae98); border-color: #a8f4e6; color: #06231e; box-shadow: 0 4px 16px rgba(47, 174, 152, 0.5), inset 0 1px 0 rgba(255, 255, 255, 0.5); }
+
+/* ---------- плитки ---------- */
+.tile { background: linear-gradient(180deg, rgba(170, 160, 255, 0.10), rgba(10, 8, 26, 0.30)); border: 1px solid var(--line); }
+.tile:hover { border-color: rgba(95, 224, 200, 0.45); box-shadow: 0 10px 22px rgba(0, 0, 0, 0.4), 0 0 16px rgba(95, 224, 200, 0.10), inset 0 1px 0 rgba(190, 180, 255, 0.10); background: linear-gradient(180deg, rgba(190, 180, 255, 0.14), rgba(14, 11, 34, 0.28)); }
+.tile.sel { border-color: var(--gold); background: linear-gradient(180deg, rgba(95, 224, 200, 0.20), rgba(155, 139, 255, 0.08)); box-shadow: 0 0 0 1px rgba(95, 224, 200, 0.4), 0 6px 20px rgba(95, 224, 200, 0.16); }
+.tile .cnt { background: rgba(95, 224, 200, 0.18); color: #c8f7ec; }
+
+/* ---------- полосы и чипы ---------- */
+.bar i { background: linear-gradient(90deg, #2fae98, #7ce8d6); }
+.bar.gold i { background: linear-gradient(90deg, #d8971f, #ffd76e); }
+.bar.blue i { background: linear-gradient(90deg, #6a55d8, #a89bff); }
+.ucard .hp i { background: linear-gradient(90deg, #2fae98, #8ff0dc); }
+.chip, .slot { background: rgba(12, 10, 30, 0.45); box-shadow: inset 0 0 0 1px rgba(167, 156, 255, 0.10); }
+.qty button.on { background: rgba(95, 224, 200, 0.16); color: var(--gold); }
+
+/* ---------- модальные окна ---------- */
+#modal { background: radial-gradient(ellipse at center, rgba(10, 8, 26, 0.42), rgba(4, 3, 14, 0.72)); }
+.mhead { background: linear-gradient(180deg, rgba(170, 160, 255, 0.09), transparent); }
+.li, .ach { background: linear-gradient(180deg, rgba(170, 160, 255, 0.07), rgba(10, 8, 26, 0.24)); }
+.li:hover { border-color: rgba(95, 224, 200, 0.35); }
+
+/* ---------- элементы HUD ---------- */
+#modeHint { border-color: rgba(95, 224, 200, 0.65); }
+#inspect .iico { background: radial-gradient(circle at 35% 30%, rgba(190, 175, 255, 0.22), rgba(10, 8, 26, 0.4) 72%); }
+#tooltip { border-color: rgba(155, 139, 255, 0.3); }
+.toast { border-left-width: 4px; }
+#coordBar { border-radius: 12px; }
+#coordBar b { color: var(--gold); }
+
+/* ---------- формы ---------- */
+input[type="range"] { accent-color: #43d2b8; }
+select.fld, #mBody input[type="text"] { accent-color: #43d2b8; }
+label input:not([type="checkbox"]):focus { border-color: var(--gold); box-shadow: 0 0 0 3px rgba(95, 224, 200, 0.18); }
+
+/* ---------- экран входа: аврора ---------- */
+.screen { background:
+  radial-gradient(ellipse 70% 55% at 78% 8%, rgba(95, 224, 200, 0.30), transparent 58%),
+  radial-gradient(ellipse 60% 50% at 12% 14%, rgba(155, 139, 255, 0.30), transparent 60%),
+  radial-gradient(ellipse 65% 45% at 85% 92%, rgba(58, 90, 200, 0.35), transparent 62%),
+  linear-gradient(180deg, #131033 0%, #1b1544 46%, #241a52 100%); }
+.screen::before { content: ''; position: absolute; inset: 0; pointer-events: none; background:
+  radial-gradient(1.6px 1.6px at 12% 22%, rgba(255,255,255,0.7) 50%, transparent 51%),
+  radial-gradient(1.4px 1.4px at 28% 8%, rgba(255,255,255,0.5) 50%, transparent 51%),
+  radial-gradient(1.8px 1.8px at 44% 30%, rgba(200,240,255,0.6) 50%, transparent 51%),
+  radial-gradient(1.3px 1.3px at 62% 12%, rgba(255,255,255,0.55) 50%, transparent 51%),
+  radial-gradient(1.7px 1.7px at 78% 26%, rgba(255,255,255,0.6) 50%, transparent 51%),
+  radial-gradient(1.4px 1.4px at 90% 44%, rgba(255,255,255,0.45) 50%, transparent 51%),
+  radial-gradient(1.5px 1.5px at 20% 48%, rgba(255,255,255,0.4) 50%, transparent 51%),
+  radial-gradient(1.6px 1.6px at 55% 52%, rgba(200,240,255,0.4) 50%, transparent 51%),
+  radial-gradient(1.3px 1.3px at 84% 62%, rgba(255,255,255,0.4) 50%, transparent 51%),
+  radial-gradient(1.5px 1.5px at 36% 68%, rgba(255,255,255,0.35) 50%, transparent 51%); }
+.auth-card::before { background: linear-gradient(160deg, rgba(95, 224, 200, 0.65), transparent 40%, transparent 66%, rgba(155, 139, 255, 0.55)); }
+.logo h1 { background: linear-gradient(180deg, #fff, #a8f4e4); -webkit-background-clip: text; background-clip: text; }
+.logo svg { filter: drop-shadow(0 6px 16px rgba(95, 224, 200, 0.4)); }
+.preview-tag { background: linear-gradient(180deg, #67ecd4, #2fae98); color: #06231e; }
+.tabs { background: rgba(8, 6, 22, 0.5); }
+.tabs button.on { background: linear-gradient(180deg, rgba(170, 160, 255, 0.2), rgba(95, 224, 200, 0.10)); }
+.or span { background: rgba(15, 13, 32, 1); }
+label input:not([type="checkbox"]) { background: rgba(8, 6, 22, 0.55); }
+.spinner { border-color: rgba(190, 180, 255, 0.25); border-top-color: var(--gold); box-shadow: 0 0 30px rgba(95, 224, 200, 0.25); }
+
+/* ---------- полосы прокрутки ---------- */
+::-webkit-scrollbar-thumb { background: linear-gradient(180deg, rgba(95, 224, 200, 0.8), rgba(120, 105, 220, 0.8)); border: 2px solid rgba(15, 13, 32, 0.95); }
+::-webkit-scrollbar-track { background: rgba(8, 6, 22, 0.3); }

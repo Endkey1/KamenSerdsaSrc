@@ -503,6 +503,127 @@ export const PATCHES = [
       "m.buildThumbs(() => { try { G.hud.applyStaticIcons(); G.hud.buildRes(); G.hud.updateRes();",
     ]],
   },
+  // ==================== «Версия 2» оформления (uiSkin=v2, оригинал не тронут) ====================
+  {
+    file: 'public/index.html',
+    desc: 'v2: стили второй версии (cssV2, включается из localStorage до отрисовки)',
+    pairs: [[
+      "<link rel=\"stylesheet\" href=\"/css/newgame.css\">",
+      "<link rel=\"stylesheet\" href=\"/css/newgame.css\">\n<link rel=\"stylesheet\" href=\"/css/v2.css\" id=\"cssV2\" disabled>\n<script>try { if (localStorage.getItem('uiSkin') === 'v2') document.getElementById('cssV2').disabled = false; } catch (e) { /* нет localStorage */ }</script>",
+    ]],
+  },
+  {
+    file: 'public/js/scene.js',
+    desc: 'v2: палитра мира (небо/туман/трава/вода) — Object.assign до построения сцены',
+    pairs: [[
+      "import { PALETTE, WORLD_SIZE, K, NODE, dayInfo, TERR } from '../shared/data.js';",
+      "import { PALETTE, WORLD_SIZE, K, NODE, dayInfo, TERR } from '../shared/data.js';\n\n// ---- «Версия 2» оформления: тёплая насыщенная палитра мира. Переключатель — Настройки\n// → «Оформление» (localStorage uiSkin=v2). Классические значения выше не тронуты: assign\n// выполняется при загрузке модуля, до построения террейна/неба/воды (они читают PALETTE).\nexport const SKIN2 = (() => { try { return localStorage.getItem('uiSkin') === 'v2'; } catch (e) { return false; } })();\nif (SKIN2) Object.assign(PALETTE, {\n  skyTop: 0x3d78c8, skyHorizon: 0xeccfa8, fog: 0xd9cdb8,\n  hemiSky: 0xd4e4ff, hemiGround: 0x6f8f4a,\n  grass: [0x84cf52, 0x74c447, 0x92d95f, 0x7cc74c],\n  grassDark: [0x4f9438, 0x5ca442, 0x4a8c34],\n  water: 0x45c8c0, waterDeep: 0x0f6494,\n});",
+    ]],
+  },
+  {
+    file: 'public/js/scene.js',
+    desc: 'v2: экспозиция 1.06 (дневной пресет подхватывает её сам)',
+    pairs: [[
+      "renderer.toneMappingExposure = 1.0;",
+      "renderer.toneMappingExposure = SKIN2 ? 1.06 : 1.0;   // v2 — чуть ярче и теплее",
+    ]],
+  },
+  {
+    file: 'public/js/scene.js',
+    desc: 'v2: свет — теплее солнце, сочнее небо, чуть ярче заполнение',
+    pairs: [
+      [
+        "    const hemi = this.hemi = new THREE.HemisphereLight(0xc8e2ff, 0x86784f, 1.0);",
+        "    const hemi = this.hemi = new THREE.HemisphereLight(SKIN2 ? 0xd8e6ff : 0xc8e2ff, SKIN2 ? 0x7a9a52 : 0x86784f, SKIN2 ? 1.12 : 1.0);",
+      ],
+      [
+        "    const amb = new THREE.AmbientLight(0xbfd4ff, 0.12);",
+        "    const amb = new THREE.AmbientLight(SKIN2 ? 0xcfd8ff : 0xbfd4ff, SKIN2 ? 0.16 : 0.12);",
+      ],
+      [
+        "    const sun = this.sun = new THREE.DirectionalLight(0xffe2b4, 2.95);",
+        "    const sun = this.sun = new THREE.DirectionalLight(SKIN2 ? 0xfff3da : 0xffe2b4, SKIN2 ? 3.1 : 2.95);",
+      ],
+    ],
+  },
+  {
+    file: 'public/js/scene.js',
+    desc: 'v2: вода — глубже бирюза, теплее блики',
+    pairs: [[
+      "      cShallow: { value: new THREE.Color(0x4fd6d2) }, cDeep: { value: new THREE.Color(0x13608f) },\n      cSky: { value: new THREE.Color(0xbfe0f2) }, cSun: { value: new THREE.Color(0xfff1d6) }, cFoam: { value: new THREE.Color(0xf4fbff) },",
+      "      cShallow: { value: new THREE.Color(SKIN2 ? 0x49e0d2 : 0x4fd6d2) }, cDeep: { value: new THREE.Color(SKIN2 ? 0x0d5a94 : 0x13608f) },\n      cSky: { value: new THREE.Color(SKIN2 ? 0xd2ecf2 : 0xbfe0f2) }, cSun: { value: new THREE.Color(SKIN2 ? 0xfff4dc : 0xfff1d6) }, cFoam: { value: new THREE.Color(SKIN2 ? 0xf8feff : 0xf4fbff) },",
+    ]],
+  },
+  {
+    file: 'public/js/thumbs.js',
+    desc: 'v2: кэш иконок второй версии отдельно (сигнатура v3-v2)',
+    pairs: [
+      [
+        "export const THUMB_URL = {};          // ключ -> blob:URL",
+        "export const THUMB_URL = {};          // ключ -> blob:URL\n// «Версия 2» оформления меняет мир — иконки перегенерируются в свой кэш (v3-v2)\nconst SKIN2 = (() => { try { return localStorage.getItem('uiSkin') === 'v2'; } catch (e) { return false; } })();",
+      ],
+      [
+        "  return 'v3|' + Object.keys(ITEMS).sort().join(',') + '|' + Object.keys(BUILDINGS).sort().join(',') + '|' + Object.keys(CARRIAGES).sort().join(',') + '|' + JSON.stringify(MAT_COLOR);",
+        "  return 'v3' + (SKIN2 ? '-v2' : '') + '|' + Object.keys(ITEMS).sort().join(',') + '|' + Object.keys(BUILDINGS).sort().join(',') + '|' + Object.keys(CARRIAGES).sort().join(',') + '|' + JSON.stringify(MAT_COLOR);",
+      ],
+    ],
+  },
+  {
+    file: 'public/js/models.js',
+    desc: 'v2: константа стиля моделей',
+    pairs: [[
+      "import { PALETTE, MAT_COLOR, ITEMS, BUILDINGS, CARRIAGES, BASE_RADIUS } from '../shared/data.js';",
+      "import { PALETTE, MAT_COLOR, ITEMS, BUILDINGS, CARRIAGES, BASE_RADIUS } from '../shared/data.js';\n\n// «Версия 2» оформления: пышнее кроны деревьев (treeGeometries); оригинал не тронут.\nconst SKIN2 = (() => { try { return localStorage.getItem('uiSkin') === 'v2'; } catch (e) { return false; } })();",
+    ]],
+  },
+  {
+    file: 'public/js/models.js',
+    desc: 'v2: дуб — +3 облака кроны',
+    pairs: [[
+      "  crown(g, oakC, [[1.45, 0, 3.75, 0, 1.05, 0.85, 1.05, 0.22], [1.05, 1.0, 3.25, 0.35, 1, 0.9, 1, 0.18], [1.0, -0.9, 3.35, -0.4, 1, 0.9, 1, 0.18],\n    [0.95, 0.2, 4.55, -0.25, 1, 0.9, 1, 0.16], [0.85, -0.35, 3.1, 0.95, 1, 0.85, 1, 0.14], [0.8, 0.55, 3.0, -0.95, 1, 0.85, 1, 0.14], [0.6, -0.2, 5.15, 0.2, 1, 0.9, 1, 0.1]]);",
+      "  const oakClouds = [[1.45, 0, 3.75, 0, 1.05, 0.85, 1.05, 0.22], [1.05, 1.0, 3.25, 0.35, 1, 0.9, 1, 0.18], [1.0, -0.9, 3.35, -0.4, 1, 0.9, 1, 0.18],\n    [0.95, 0.2, 4.55, -0.25, 1, 0.9, 1, 0.16], [0.85, -0.35, 3.1, 0.95, 1, 0.85, 1, 0.14], [0.8, 0.55, 3.0, -0.95, 1, 0.85, 1, 0.14], [0.6, -0.2, 5.15, 0.2, 1, 0.9, 1, 0.1]];\n  if (SKIN2) oakClouds.push([0.85, 0.75, 4.35, 0.55, 1, 0.85, 1, 0.12], [0.85, -0.75, 4.3, -0.5, 1, 0.85, 1, 0.12], [0.6, 0.1, 5.7, -0.35, 1, 0.9, 1, 0.1]);\n  crown(g, oakC, oakClouds);",
+    ]],
+  },
+  {
+    file: 'public/js/models.js',
+    desc: 'v2: сосна — 7 ярусов кроны вместо 5',
+    pairs: [[
+      "  const tiers = [[1.85, 1.9, 1.95], [1.55, 1.8, 2.95], [1.25, 1.65, 3.9], [0.92, 1.45, 4.8], [0.58, 1.2, 5.6]];",
+      "  // «Версия 2»: 7 ярусов вместо 5 — крона гуще, шаг ступеней ровный\n  const tiers = SKIN2\n    ? [[1.85, 1.9, 1.95], [1.62, 1.75, 2.55], [1.4, 1.7, 3.2], [1.18, 1.6, 3.85], [0.98, 1.5, 4.5], [0.78, 1.35, 5.1], [0.58, 1.2, 5.65]]\n    : [[1.85, 1.9, 1.95], [1.55, 1.8, 2.95], [1.25, 1.65, 3.9], [0.92, 1.45, 4.8], [0.58, 1.2, 5.6]];",
+    ]],
+  },
+  {
+    file: 'public/js/models.js',
+    desc: 'v2: берёза — +2 облака кроны',
+    pairs: [[
+      "  crown(g, bc, [[1.0, 0, 4.3, 0, 0.9, 1.45, 0.9, 0.18], [0.72, 0.55, 3.55, 0.25, 1, 1.25, 1, 0.14], [0.62, -0.45, 3.7, -0.2, 1, 1.25, 1, 0.12], [0.55, -0.1, 5.15, 0.15, 1, 1.2, 1, 0.1], [0.5, 0.3, 4.5, -0.55, 1, 1.2, 1, 0.1]]);",
+      "  const birchClouds = [[1.0, 0, 4.3, 0, 0.9, 1.45, 0.9, 0.18], [0.72, 0.55, 3.55, 0.25, 1, 1.25, 1, 0.14], [0.62, -0.45, 3.7, -0.2, 1, 1.25, 1, 0.12], [0.55, -0.1, 5.15, 0.15, 1, 1.2, 1, 0.1], [0.5, 0.3, 4.5, -0.55, 1, 1.2, 1, 0.1]];\n  if (SKIN2) birchClouds.push([0.5, -0.4, 4.9, 0.35, 1, 1.2, 1, 0.1], [0.45, 0.35, 5.5, -0.2, 1, 1.15, 1, 0.08]);\n  crown(g, bc, birchClouds);",
+    ]],
+  },
+  {
+    file: 'public/js/models.js',
+    desc: 'v2: древний исполин — +2 облака кроны',
+    pairs: [[
+      "  crown(g, ac, [[2.5, 0, 7.2, 0, 1.15, 0.72, 1.15, 0.3], [1.9, 2.0, 6.2, 0.6, 1, 0.78, 1, 0.24], [1.8, -1.9, 6.4, -0.7, 1, 0.78, 1, 0.24], [1.6, 0.3, 8.5, -0.5, 1, 0.8, 1, 0.2],\n    [1.5, -0.4, 6.1, 1.8, 1, 0.78, 1, 0.2], [1.4, 0.6, 6.0, -1.9, 1, 0.78, 1, 0.2], [1.1, 1.3, 7.9, 1.0, 1, 0.8, 1, 0.15], [1.0, -1.2, 8.0, 0.9, 1, 0.8, 1, 0.15]]);",
+      "  const ancClouds = [[2.5, 0, 7.2, 0, 1.15, 0.72, 1.15, 0.3], [1.9, 2.0, 6.2, 0.6, 1, 0.78, 1, 0.24], [1.8, -1.9, 6.4, -0.7, 1, 0.78, 1, 0.24], [1.6, 0.3, 8.5, -0.5, 1, 0.8, 1, 0.2],\n    [1.5, -0.4, 6.1, 1.8, 1, 0.78, 1, 0.2], [1.4, 0.6, 6.0, -1.9, 1, 0.78, 1, 0.2], [1.1, 1.3, 7.9, 1.0, 1, 0.8, 1, 0.15], [1.0, -1.2, 8.0, 0.9, 1, 0.8, 1, 0.15]];\n  if (SKIN2) ancClouds.push([1.2, 0.9, 9.3, 0.4, 1, 0.8, 1, 0.14], [1.2, -1.0, 9.2, -0.45, 1, 0.8, 1, 0.14]);\n  crown(g, ac, ancClouds);",
+    ]],
+  },
+  {
+    file: 'public/js/hud.js',
+    desc: 'v2: настройка «Оформление» в окне настроек',
+    pairs: [[
+      "        <div class=\"slider perfInfo\">${ICONS.gear}<span>Сейчас</span><b class=\"perfNow\">${this.perfText()}</b></div>\n        <div class=\"slider\">${ICONS.gear}<span>Размытие вдали</span>",
+      "        <div class=\"slider perfInfo\">${ICONS.gear}<span>Сейчас</span><b class=\"perfNow\">${this.perfText()}</b></div>\n        <div class=\"slider\">${ICONS.edit}<span>Оформление</span><select class=\"fld\" data-inp=\"skin\">${[['classic', 'Классика (оригинал)'], ['v2', 'Версия 2 — новый стиль']].map(([v, n]) => `<option value=\"${v}\"${(function () { try { return localStorage.getItem('uiSkin') === 'v2' ? 'v2' : 'classic'; } catch (e) { return 'classic'; } })() === v ? ' selected' : ''}>${n}</option>`).join('')}</select></div>\n        <div class=\"slider\">${ICONS.gear}<span>Размытие вдали</span>",
+    ]],
+  },
+  {
+    file: 'public/js/hud.js',
+    desc: 'v2: обработчик переключения оформления — cssV2 сразу, мир после F5',
+    pairs: [[
+      "      if (el.dataset.inp === 'dof') G.scene.setDof(el.value);",
+      "      if (el.dataset.inp === 'dof') G.scene.setDof(el.value);\n      if (el.dataset.inp === 'skin') {\n        try { localStorage.setItem('uiSkin', el.value); } catch (e) { /* нет localStorage */ }\n        const l = document.getElementById('cssV2'); if (l) l.disabled = el.value !== 'v2';\n        this.toast(el.value === 'v2' ? 'Оформление «Версия 2»: интерфейс обновился; мир станет новым после перезагрузки страницы (F5)' : 'Классическое оформление: интерфейс обновился; мир станет прежним после перезагрузки страницы (F5)', 'info');\n      }",
+    ]],
+  },
 ];
 
 // Применяет все патчи; возвращает список фактически применённых описаний.
