@@ -182,6 +182,22 @@ export const ICONS = {
 
 // снимок исходных SVG (для холста подписей) и объёмные иконки предметов
 export const ICONS_SVG = Object.assign({}, ICONS);
+
+// ---- «Версия 3»: новые иконки — тонкая линия, единый минимальный стиль ----
+const SKIN3 = (() => { try { return localStorage.getItem('uiSkin') === 'v3'; } catch (e) { return false; } })();
+if (SKIN3) Object.assign(ICONS, {
+  squad: S('<circle cx="8.4" cy="7.2" r="2.7" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M3.2 19.4c0-3.4 2.3-5.6 5.2-5.6s5.2 2.2 5.2 5.6" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/><circle cx="16.6" cy="8.6" r="2.1" fill="none" stroke="currentColor" stroke-width="1.6" opacity=".75"/><path d="M14.8 13.9c2.8-.4 6 .9 6 4.4" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" opacity=".75"/>'),
+  heart: S('<path d="M12 2.6 18 9l-6 12.4L6 9z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/><path d="M6 9h12M12 2.6 9.4 9 12 21.4M12 2.6l2.6 6.4L12 21.4" fill="none" stroke="currentColor" stroke-width="1.1" opacity=".6" stroke-linejoin="round"/>'),
+  build: S('<rect x="4" y="9" width="16" height="11" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M4 14.5h16M9.3 9v5.5M14.6 9v5.5M6.6 14.5V20M12 14.5V20M17.3 14.5V20" stroke="currentColor" stroke-width="1.2" opacity=".65"/><path d="M12 9V6.2h4.2" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/>'),
+  craft: S('<path d="M4.5 7.5h11c-.6 2.4-2.3 3.7-4.8 4h-.4v3.6l2.6 3h-5.8l2.6-3v-3.6h-.4C6.8 11.2 5.1 9.9 4.5 7.5z" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"/><path d="M16.2 5.3c2.6.4 3.6 1.2 3.6 2.2h-4" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/>'),
+  coins: S('<ellipse cx="12" cy="6.6" rx="6.6" ry="2.5" fill="none" stroke="currentColor" stroke-width="1.7"/><path d="M5.4 6.6v5.2c0 1.4 3 2.5 6.6 2.5s6.6-1.1 6.6-2.5V6.6" fill="none" stroke="currentColor" stroke-width="1.7"/><path d="M5.4 11.8V17c0 1.4 3 2.5 6.6 2.5s6.6-1.1 6.6-2.5v-5.2" fill="none" stroke="currentColor" stroke-width="1.7"/>'),
+  gear: S('<circle cx="12" cy="12" r="3.1" fill="none" stroke="currentColor" stroke-width="1.7"/><path d="M12 2.8v2.6M12 18.6v2.6M2.8 12h2.6M18.6 12h2.6M5.5 5.5l1.9 1.9M16.6 16.6l1.9 1.9M18.5 5.5l-1.9 1.9M7.4 16.6l-1.9 1.9" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/>'),
+  chat: S('<path d="M4 6.5A2.5 2.5 0 0 1 6.5 4h11A2.5 2.5 0 0 1 20 6.5v7a2.5 2.5 0 0 1-2.5 2.5H10l-4.6 4v-4h1.1A2.5 2.5 0 0 1 4 13.5z" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"/>'),
+  online: S('<circle cx="9.2" cy="8" r="2.9" fill="none" stroke="currentColor" stroke-width="1.7"/><path d="M3.6 19.2c0-3.2 2.4-5.2 5.6-5.2s5.6 2 5.6 5.2" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/><circle cx="17" cy="9.2" r="2" fill="currentColor" opacity=".7"/><path d="M16.4 13.6c2.5.2 4.2 1.7 4.2 4.2" stroke="currentColor" stroke-width="1.6" fill="none" stroke-linecap="round" opacity=".7"/>'),
+  trade: S('<path d="M12 3.6v16.8M5.4 20.4h13.2M6.6 6.2h10.8M7.8 6.2 5 12.4h5.6zM16.2 6.2l-2.8 6.2h5.6z" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/><circle cx="5" cy="14.6" r="1.6" fill="currentColor" opacity=".8"/><circle cx="19" cy="14.6" r="1.6" fill="currentColor" opacity=".8"/>'),
+  trophy: S('<path d="M8 3.6h8v4.6a4 4 0 0 1-8 0z" fill="none" stroke="currentColor" stroke-width="1.7"/><path d="M8 5H4.6a3.4 3.4 0 0 0 3.6 3.6M16 5h3.4a3.4 3.4 0 0 1-3.6 3.6M12 12.2v3M8.6 19.8h6.8l-.8-2.6H9.4z" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"/>'),
+  units: S('<path d="M12 2.8 19 5.4v5.4c0 4.8-3 8.2-7 9.6-4-1.4-7-4.8-7-9.6V5.4z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/><path d="M12 6.6 15.8 8v3c0 2.8-1.6 4.8-3.8 5.8-2.2-1-3.8-3-3.8-5.8V8z" fill="currentColor" opacity=".28"/>'),
+});
 export const ITEM_IMG = {};
 const COST_ORDER = ['gold', 'wood', 'stone', 'iron', 'food', 'iron_ore', 'gold_ore', 'emerald_ore', 'coal', 'emerald', 'diamond', 'obsidian', 'gunpowder', 'tritonium', 'fluorite', 'cinubium', 'akuragney', 'firestone', 'boulder'];
 const MAT_HEX = { wood: '#b07a45', stone: '#9b9a93', iron: '#c9ced6', gold: '#f2c24a', emerald: '#2fcf7a', diamond: '#8be9f5', obsidian: '#7b3fe4', tritonium: '#9b6bff', fluorite: '#ff6fb5', cinubium: '#2f7dff', akuragney: '#ff1744' };

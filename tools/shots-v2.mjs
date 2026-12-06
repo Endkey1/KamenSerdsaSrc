@@ -155,7 +155,7 @@ for (const skin of SKINS) {
 
 await browser.close();
 
-// ---------- сравнительный лист: слева оригинал, справа «Версия 2» ----------
+// ---------- сравнительный лист: слева оригинал, справа выбранная версия ----------
 const { PNG } = await import('pngjs');
 const W = 780, H = 439, GUT = 10, HEAD = 30;
 const rows = SHOTS.map(s => s.name);
@@ -169,9 +169,9 @@ const fill = (x0, y0, w, h, r, g, b) => {
 };
 fill(0, 0, sheetW, sheetH, 12, 12, 18);
 fill(GUT, 4, W, HEAD - 8, 58, 62, 74);            // шапка колонки оригинала
-fill(GUT + W + GUT, 4, W, HEAD - 8, 26, 116, 104); // шапка колонки v2
+fill(GUT + W + GUT, 4, W, HEAD - 8, 26, 116, 104); // шапка колонки новой версии
 rows.forEach((name, row) => {
-  ['classic', 'v2'].forEach((skin, col) => {
+  SKINS.forEach((skin, col) => {
     const src = PNG.sync.read(readFileSync(`${OUT}/${skin}-${name}.png`));
     const x0 = GUT + col * (W + GUT), y0 = HEAD + row * (H + GUT);
     for (let y = 0; y < H; y++) {
@@ -184,5 +184,6 @@ rows.forEach((name, row) => {
     }
   });
 });
-writeFileSync(`${OUT}/compare-sheet.png`, PNG.sync.write(sheet));
-console.log('DONE — лист:', `${OUT}/compare-sheet.png`);
+const sheetName = SKINS.length > 1 && SKINS[1] !== 'v2' ? `compare-${SKINS[1]}.png` : 'compare-sheet.png';
+writeFileSync(`${OUT}/${sheetName}`, PNG.sync.write(sheet));
+console.log('DONE — лист:', `${OUT}/${sheetName}`);

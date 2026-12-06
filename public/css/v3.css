@@ -1,0 +1,174 @@
+/* =====================================================================
+   «Камень Сердца — Версия 3»: интерфейс с нуля. Минимализм, тонкие
+   линии, пилюли, вертикальный док вкладок слева (ПК), новые иконки.
+   Включается в Настройках (localStorage uiSkin=v3); оригинал не тронут.
+   ===================================================================== */
+:root {
+  --panel: linear-gradient(180deg, rgba(17, 19, 28, 0.82), rgba(11, 12, 20, 0.88));
+  --panelSolid: rgba(13, 14, 22, 0.94);
+  --panel2: rgba(255, 255, 255, 0.06);
+  --line: rgba(255, 255, 255, 0.075);
+  --lineHi: rgba(255, 255, 255, 0.14);
+  --text: #eef0f6;
+  --mute: #98a0b3;
+  --gold: #7de8d2;
+  --gold2: #3fbfa8;
+  --good: #6fe08e;
+  --bad: #ff7268;
+  --warn: #ffcf6e;
+  --accent: #a89bff;
+  --r: 16px;
+  --shadow: 0 18px 44px rgba(2, 4, 10, 0.5), 0 1px 0 rgba(255, 255, 255, 0.05) inset;
+  --fontUI: 'Manrope', 'Segoe UI', system-ui, sans-serif;
+  --fontHead: 'Unbounded', 'Manrope', 'Segoe UI', sans-serif;
+}
+html, body { letter-spacing: 0.15px; }
+
+/* лёгкая цветная дымка по углам вместо тяжёлой виньетки */
+body::after {
+  content: ''; position: fixed; inset: 0; pointer-events: none; z-index: 3;
+  background:
+    radial-gradient(60% 42% at 0% 100%, rgba(63, 191, 168, 0.10), transparent 60%),
+    radial-gradient(52% 38% at 100% 0%, rgba(168, 155, 255, 0.10), transparent 60%);
+}
+html.touch body::after { display: none; }
+
+/* ---------- поверхности: тёмное стекло с тонкой линией ---------- */
+.res, .tbtn, #panel, .mcard, #inspect, .toast, #modeHint, #basePick, #coordBar, .auth-card, #tooltip {
+  background: var(--panel); border: 1px solid var(--line); box-shadow: var(--shadow);
+  backdrop-filter: blur(12px) saturate(1.1); -webkit-backdrop-filter: blur(12px) saturate(1.1);
+}
+:where(.res, .mcard) { position: relative; }
+html.touch .res, html.touch .tbtn, html.touch #panel, html.touch .mcard, html.touch #inspect { backdrop-filter: none; background: var(--panelSolid); }
+
+/* ---------- ресурсы: пилюли ---------- */
+#resBar { gap: 6px; }
+.res { border-radius: 999px; padding: 3px 13px 3px 4px; min-width: 76px; }
+.res:hover { transform: translateY(-1px); border-color: var(--lineHi); }
+.res .ri { width: 26px; height: 26px; border-radius: 999px; background: radial-gradient(circle at 35% 30%, rgba(255, 255, 255, 0.12), rgba(0, 0, 0, 0.28) 72%); box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.06); }
+.res b { font-family: var(--fontHead); font-weight: 600; font-size: 13px; letter-spacing: 0.2px; }
+.res.flash b { color: var(--gold); text-shadow: 0 0 10px rgba(125, 232, 210, 0.6); }
+.capbar i { background: linear-gradient(90deg, #2ba392, #7de8d2 60%, #c8f7ec); }
+
+/* ---------- кнопки справа: круглые ---------- */
+.tbtn { height: 40px; min-width: 40px; border-radius: 999px; padding: 0 10px; }
+.tbtn:hover { transform: translateY(-1px); border-color: rgba(125, 232, 210, 0.45); box-shadow: 0 12px 28px rgba(2, 4, 10, 0.5), 0 0 12px rgba(125, 232, 210, 0.14), 0 1px 0 rgba(255, 255, 255, 0.05) inset; }
+.tbtn b { color: var(--gold); }
+
+/* ---------- нижняя панель → вертикальный док слева + плавающая карточка (ПК) ---------- */
+html:not(.touch) #panel {
+  left: 16px; right: auto; bottom: 16px; transform: none;
+  width: auto; max-width: calc(100vw - 32px);
+  background: transparent; border: 0; box-shadow: none; backdrop-filter: none; -webkit-backdrop-filter: none;
+  display: flex; align-items: flex-end; gap: 10px;
+}
+html:not(.touch) #panel::before, html:not(.touch) #panel::after { display: none; }
+html:not(.touch) #ptabs {
+  display: flex; flex-direction: column; gap: 3px; width: 60px; padding: 8px 6px;
+  border-radius: 18px; background: var(--panel); border: 1px solid var(--line);
+  box-shadow: var(--shadow); backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px);
+  order: 0; flex: none;
+}
+html:not(.touch) #ptabs button { flex-direction: column; gap: 3px; padding: 9px 2px 7px; font-size: 9px; font-weight: 700; letter-spacing: 0.3px; text-transform: uppercase; border-radius: 12px; width: 100%; justify-content: center; }
+html:not(.touch) #ptabs button .ico svg { width: 21px; height: 21px; }
+html:not(.touch) #ptabs button.on { background: linear-gradient(180deg, rgba(125, 232, 210, 0.16), rgba(168, 155, 255, 0.08)); color: #fff; }
+html:not(.touch) #ptabs button.on::after { left: 9px; right: 9px; bottom: 2px; height: 2px; background: linear-gradient(90deg, var(--gold2), var(--gold)); box-shadow: 0 0 10px rgba(125, 232, 210, 0.7); }
+html:not(.touch) #ptabs button.on .ico svg { filter: drop-shadow(0 0 6px rgba(125, 232, 210, 0.5)); }
+html:not(.touch) #ptabs #pToggle { margin: 3px 0 0; justify-content: center; }
+html:not(.touch) #pbody {
+  order: 1; width: min(620px, calc(100vw - 120px)); height: 186px;
+  border-radius: 18px; background: var(--panel); border: 1px solid var(--line);
+  box-shadow: var(--shadow); backdrop-filter: blur(12px) saturate(1.1); -webkit-backdrop-filter: blur(12px) saturate(1.1);
+}
+html:not(.touch) #panel.collapsed #ptabs { width: 60px; }
+
+/* ---------- общие элементы панели ---------- */
+.title { font-family: var(--fontHead); font-weight: 600; font-size: 12.5px; letter-spacing: 0.35px; }
+.sub { color: var(--mute); }
+.empty { color: var(--mute); }
+
+/* ---------- кнопки: тонкие, с мятным акцентом ---------- */
+.btn { border-radius: 12px; padding: 8px 13px; font-weight: 600; font-size: 13px; background: rgba(255, 255, 255, 0.05); border: 1px solid var(--lineHi); box-shadow: 0 2px 6px rgba(0, 0, 0, 0.22), inset 0 1px 0 rgba(255, 255, 255, 0.06); transition: transform .08s, filter .12s, background .12s, border-color .12s; }
+.btn:hover { background: rgba(255, 255, 255, 0.09); border-color: rgba(125, 232, 210, 0.4); }
+.btn:active { transform: translateY(1px) scale(0.99); }
+.btn.primary { background: linear-gradient(180deg, #59d6bd, #2ba392); border-color: #7ce8d6; box-shadow: 0 4px 16px rgba(43, 163, 146, 0.45), inset 0 1px 0 rgba(255, 255, 255, 0.32); text-shadow: 0 1px 1px rgba(0, 0, 0, 0.22); }
+.btn.primary:hover { filter: brightness(1.08); background: linear-gradient(180deg, #59d6bd, #2ba392); }
+.btn.good { background: linear-gradient(180deg, #5ad483, #2c9455); border-color: #86e8a8; box-shadow: 0 4px 14px rgba(44, 148, 85, 0.4), inset 0 1px 0 rgba(255, 255, 255, 0.26); }
+.btn.danger { background: linear-gradient(180deg, #e8655c, #b03a3e); border-color: #f6908c; box-shadow: 0 4px 14px rgba(176, 58, 62, 0.4), inset 0 1px 0 rgba(255, 255, 255, 0.26); }
+.btn.on { background: linear-gradient(180deg, #7de8d2, #3fbfa8); border-color: #b0f4e6; color: #05231d; box-shadow: 0 4px 16px rgba(63, 191, 168, 0.5), inset 0 1px 0 rgba(255, 255, 255, 0.5); }
+.btn[disabled] { filter: grayscale(0.6); }
+.cmds .btn { padding: 6px 10px; }
+
+/* ---------- плитки ---------- */
+.grid { grid-template-columns: repeat(auto-fill, minmax(118px, 1fr)); gap: 8px; }
+.tile { border-radius: 14px; background: rgba(255, 255, 255, 0.045); border: 1px solid var(--line); }
+.tile:hover { transform: translateY(-2px); border-color: rgba(125, 232, 210, 0.4); box-shadow: 0 10px 22px rgba(0, 0, 0, 0.4), inset 0 1px 0 rgba(255, 255, 255, 0.06); background: rgba(255, 255, 255, 0.07); }
+.tile.sel { border-color: var(--gold); background: rgba(125, 232, 210, 0.12); box-shadow: 0 0 0 1px rgba(125, 232, 210, 0.4), 0 6px 18px rgba(125, 232, 210, 0.14); }
+.tile.locked { opacity: 0.5; filter: saturate(0.4); }
+.tile .cnt { background: rgba(125, 232, 210, 0.16); color: #c8f7ec; }
+
+/* ---------- полосы и чипы ---------- */
+.bar i { background: linear-gradient(90deg, #2ba392, #7de8d2); }
+.bar.gold i { background: linear-gradient(90deg, #d8971f, #ffd76e); }
+.bar.blue i { background: linear-gradient(90deg, #6a55d8, #a89bff); }
+.ucard .hp i { background: linear-gradient(90deg, #2ba392, #8ff0dc); }
+.chip, .slot { border-radius: 9px; background: rgba(0, 0, 0, 0.3); box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.05); }
+.qty button.on { background: rgba(125, 232, 210, 0.16); color: var(--gold); }
+
+/* ---------- модальные окна ---------- */
+#modal { background: radial-gradient(ellipse at center, rgba(6, 8, 14, 0.4), rgba(3, 4, 8, 0.68)); }
+.mcard { border-radius: 20px; animation: mIn .18s ease-out; }
+@keyframes mIn { from { opacity: 0; transform: translateY(8px) scale(0.985); } }
+.mhead { background: linear-gradient(180deg, rgba(255, 255, 255, 0.04), transparent); }
+.li, .ach { background: rgba(255, 255, 255, 0.04); }
+.li:hover { border-color: rgba(125, 232, 210, 0.35); }
+
+/* ---------- элементы HUD ---------- */
+#modeHint { border-color: rgba(125, 232, 210, 0.6); border-radius: 12px; }
+#inspect { border-radius: 16px; }
+#inspect .iico { border-radius: 999px; background: radial-gradient(circle at 35% 30%, rgba(255, 255, 255, 0.14), rgba(0, 0, 0, 0.3) 72%); }
+#tooltip { border-radius: 12px; border-color: rgba(168, 155, 255, 0.3); }
+.toast { border-radius: 12px; border-left-width: 4px; }
+#coordBar { border-radius: 999px; }
+#coordBar b { color: var(--gold); }
+
+/* ---------- формы ---------- */
+input[type="range"] { accent-color: #3fbfa8; }
+select.fld, #mBody input[type="text"] { accent-color: #3fbfa8; }
+label input:not([type="checkbox"]):focus { border-color: var(--gold); box-shadow: 0 0 0 3px rgba(125, 232, 210, 0.16); }
+
+/* ---------- экран входа: тёмный космос с двумя аврорами ---------- */
+.screen { background:
+  radial-gradient(ellipse 65% 50% at 80% 10%, rgba(63, 191, 168, 0.32), transparent 58%),
+  radial-gradient(ellipse 60% 48% at 14% 16%, rgba(168, 155, 255, 0.28), transparent 60%),
+  radial-gradient(ellipse 70% 40% at 50% 100%, rgba(38, 70, 160, 0.35), transparent 62%),
+  linear-gradient(180deg, #0a0f1e 0%, #0d1526 46%, #0a1222 100%); }
+.screen::before { content: ''; position: absolute; inset: 0; pointer-events: none; background:
+  radial-gradient(1.6px 1.6px at 12% 22%, rgba(255,255,255,0.7) 50%, transparent 51%),
+  radial-gradient(1.4px 1.4px at 28% 8%, rgba(255,255,255,0.5) 50%, transparent 51%),
+  radial-gradient(1.8px 1.8px at 44% 30%, rgba(200,240,255,0.6) 50%, transparent 51%),
+  radial-gradient(1.3px 1.3px at 62% 12%, rgba(255,255,255,0.55) 50%, transparent 51%),
+  radial-gradient(1.7px 1.7px at 78% 26%, rgba(255,255,255,0.6) 50%, transparent 51%),
+  radial-gradient(1.4px 1.4px at 90% 44%, rgba(255,255,255,0.45) 50%, transparent 51%),
+  radial-gradient(1.5px 1.5px at 20% 48%, rgba(255,255,255,0.4) 50%, transparent 51%),
+  radial-gradient(1.6px 1.6px at 55% 52%, rgba(200,240,255,0.4) 50%, transparent 51%),
+  radial-gradient(1.3px 1.3px at 84% 62%, rgba(255,255,255,0.4) 50%, transparent 51%),
+  radial-gradient(1.5px 1.5px at 36% 68%, rgba(255,255,255,0.35) 50%, transparent 51%),
+  radial-gradient(1.4px 1.4px at 8% 76%, rgba(255,255,255,0.35) 50%, transparent 51%),
+  radial-gradient(1.5px 1.5px at 70% 78%, rgba(200,240,255,0.35) 50%, transparent 51%); }
+.auth-card { border-radius: 22px; }
+.auth-card::before { background: linear-gradient(160deg, rgba(125, 232, 210, 0.6), transparent 40%, transparent 66%, rgba(168, 155, 255, 0.5)); }
+.logo h1 { background: linear-gradient(180deg, #fff, #a8f0e4); -webkit-background-clip: text; background-clip: text; }
+.logo svg { filter: drop-shadow(0 6px 16px rgba(125, 232, 210, 0.4)); }
+.preview-tag { background: linear-gradient(180deg, #7de8d2, #3fbfa8); color: #05231d; }
+.tabs { background: rgba(6, 8, 16, 0.5); }
+.tabs button.on { background: linear-gradient(180deg, rgba(255, 255, 255, 0.12), rgba(125, 232, 210, 0.08)); }
+.or span { background: rgba(10, 12, 20, 1); }
+label input:not([type="checkbox"]) { background: rgba(6, 8, 16, 0.55); }
+.spinner { border-color: rgba(255, 255, 255, 0.22); border-top-color: var(--gold); box-shadow: 0 0 30px rgba(125, 232, 210, 0.25); }
+
+/* ---------- полосы прокрутки ---------- */
+::-webkit-scrollbar { width: 8px; height: 8px; }
+::-webkit-scrollbar-thumb { background: rgba(255, 255, 255, 0.16); border: 2px solid transparent; background-clip: padding-box; border-radius: 999px; }
+::-webkit-scrollbar-thumb:hover { background: rgba(125, 232, 210, 0.35); background-clip: padding-box; }
+::-webkit-scrollbar-track { background: transparent; }

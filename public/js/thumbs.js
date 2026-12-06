@@ -12,6 +12,8 @@ import { ICONS, ITEM_IMG } from './icons.js';
 export const THUMB_URL = {};          // ключ -> blob:URL
 // «Версия 2» оформления меняет мир — иконки перегенерируются в свой кэш (v3-v2)
 const SKIN2 = (() => { try { return localStorage.getItem('uiSkin') === 'v2'; } catch (e) { return false; } })();
+// «Версия 3» — свой кэш (v3-v3): новые модели меняют превью
+const SKIN3 = (() => { try { return localStorage.getItem('uiSkin') === 'v3'; } catch (e) { return false; } })();
 const ITEM_THUMB = ITEM_IMG;           // id предмета -> <img>
 const SVG_BACKUP = {};
 let started = false;
@@ -104,7 +106,7 @@ const tick = () => new Promise(r => setTimeout(r, 0));
 const THUMB_DB = 'kamen_thumbs';
 const THUMB_STORE = 'icons';
 function thumbSig() {
-  return 'v3' + (SKIN2 ? '-v2' : '') + '|' + Object.keys(ITEMS).sort().join(',') + '|' + Object.keys(BUILDINGS).sort().join(',') + '|' + Object.keys(CARRIAGES).sort().join(',') + '|' + JSON.stringify(MAT_COLOR);
+  return 'v3' + (SKIN2 ? '-v2' : SKIN3 ? '-v3' : '') + '|' + Object.keys(ITEMS).sort().join(',') + '|' + Object.keys(BUILDINGS).sort().join(',') + '|' + Object.keys(CARRIAGES).sort().join(',') + '|' + JSON.stringify(MAT_COLOR);
 }
 function openThumbDb() {
   if (typeof indexedDB === 'undefined') return Promise.resolve(null);

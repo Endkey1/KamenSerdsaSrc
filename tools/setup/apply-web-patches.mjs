@@ -624,6 +624,193 @@ export const PATCHES = [
       "      if (el.dataset.inp === 'dof') G.scene.setDof(el.value);\n      if (el.dataset.inp === 'skin') {\n        try { localStorage.setItem('uiSkin', el.value); } catch (e) { /* нет localStorage */ }\n        const l = document.getElementById('cssV2'); if (l) l.disabled = el.value !== 'v2';\n        this.toast(el.value === 'v2' ? 'Оформление «Версия 2»: интерфейс обновился; мир станет новым после перезагрузки страницы (F5)' : 'Классическое оформление: интерфейс обновился; мир станет прежним после перезагрузки страницы (F5)', 'info');\n      }",
     ]],
   },
+  // ==================== «Версия 3»: новые модели с нуля, графика, новый интерфейс (uiSkin=v3) ====================
+  {
+    file: 'public/js/models.js',
+    desc: 'v3: константа стиля моделей',
+    pairs: [[
+      "// «Версия 2» оформления: пышнее кроны деревьев (treeGeometries); оригинал не тронут.\nconst SKIN2 = (() => { try { return localStorage.getItem('uiSkin') === 'v2'; } catch (e) { return false; } })();",
+      "// «Версия 2» оформления: пышнее кроны деревьев (treeGeometries); оригинал не тронут.\nconst SKIN2 = (() => { try { return localStorage.getItem('uiSkin') === 'v2'; } catch (e) { return false; } })();\n// «Версия 3»: модели с нуля (деревья, скалы, шахты, Сердце) — uiSkin=v3; оригинал не тронут.\nconst SKIN3 = (() => { try { return localStorage.getItem('uiSkin') === 'v3'; } catch (e) { return false; } })();",
+    ]],
+  },
+  {
+    file: 'public/js/models.js',
+    desc: 'v3: материалы — глубже AO, больше микродеталей, сильнее кромка',
+    pairs: [
+      [
+        "export const vcMat = markShared(enhance(new THREE.MeshLambertMaterial({ vertexColors: true, flatShading: true }), { detail: 0.07 }));",
+        "export const vcMat = markShared(enhance(new THREE.MeshLambertMaterial({ vertexColors: true, flatShading: true }), { detail: SKIN3 ? 0.11 : 0.07 }));",
+      ],
+      [
+        "export const bldMat = markShared(enhance(new THREE.MeshLambertMaterial({ vertexColors: true, flatShading: true }), { ao: 0.34, aoH: 1.8, detail: 0.08, scale: 1.3 }));",
+        "export const bldMat = markShared(enhance(new THREE.MeshLambertMaterial({ vertexColors: true, flatShading: true }), { ao: SKIN3 ? 0.44 : 0.34, aoH: 1.8, detail: SKIN3 ? 0.12 : 0.08, scale: 1.3 }));",
+      ],
+      [
+        "export const rockMat = markShared(enhance(new THREE.MeshLambertMaterial({ vertexColors: true, flatShading: true }), { ao: 0.32, aoH: 0.8, detail: 0.12, scale: 2.2 }));",
+        "export const rockMat = markShared(enhance(new THREE.MeshLambertMaterial({ vertexColors: true, flatShading: true }), { ao: SKIN3 ? 0.4 : 0.32, aoH: 0.8, detail: SKIN3 ? 0.16 : 0.12, scale: 2.2 }));",
+      ],
+      [
+        "export const treeMat = markShared(enhance(windify(new THREE.MeshLambertMaterial({ vertexColors: true, flatShading: true }), 1.4, 0.006, 'wind-tree'), { ao: 0.42, aoH: 2.2, detail: 0.1, scale: 2.4, rim: 0.3 }));",
+        "export const treeMat = markShared(enhance(windify(new THREE.MeshLambertMaterial({ vertexColors: true, flatShading: true }), 1.4, 0.006, 'wind-tree'), { ao: SKIN3 ? 0.5 : 0.42, aoH: 2.2, detail: SKIN3 ? 0.13 : 0.1, scale: 2.4, rim: SKIN3 ? 0.46 : 0.3 }));",
+      ],
+      [
+        "export const bushMat = markShared(enhance(windify(new THREE.MeshLambertMaterial({ vertexColors: true, flatShading: true }), 0.2, 0.05, 'wind-bush'), { ao: 0.38, aoH: 0.7, detail: 0.1, scale: 3.0, rim: 0.3 }));",
+        "export const bushMat = markShared(enhance(windify(new THREE.MeshLambertMaterial({ vertexColors: true, flatShading: true }), 0.2, 0.05, 'wind-bush'), { ao: SKIN3 ? 0.46 : 0.38, aoH: 0.7, detail: SKIN3 ? 0.13 : 0.1, scale: 3.0, rim: SKIN3 ? 0.44 : 0.3 }));",
+      ],
+    ],
+  },
+  {
+    file: 'public/js/models.js',
+    desc: 'v3: деревья с нуля (treeGeometriesV3) + переименование оригинала в base',
+    pairs: [[
+      "  out[3] = { high: markShared(bakeShade(ancH, 0, 9.8, 0.55, 1.14)), low: markShared(bakeShade(g.build(), 0, 9.8, 0.55, 1.14)) };\n  return out;\n}\nexport function rockGeometries() {",
+      "  out[3] = { high: markShared(bakeShade(ancH, 0, 9.8, 0.55, 1.14)), low: markShared(bakeShade(g.build(), 0, 9.8, 0.55, 1.14)) };\n  if (SKIN3) return treeGeometriesV3();\n  return out;\n}\n\n// ---- «Версия 3»: деревья с нуля — кручёные стволы с контрфорсами, кроны-этажерки,\n// стройные шпали, двойные стволы берёз; тот же формат {high, low} и те же индексы ----\nfunction treeGeometriesV3() {\n  const P = PALETTE, out = {};\n  // Дуб-великан: ствол в 3 сегмента с изломом, 6 контрфорсов, 2 ветви, крона из 4 ярусов-«этажей»\n  const oakC = [0x53a838, 0x67b944, 0x469530, 0x74c14a, 0x5fb03e];\n  let g = new GB(1011);\n  g.cyl(0.30, 0.52, 1.6, 8, P.trunk, 0, 0.8, 0, 0, 0, 0, 0.05);\n  g.cyl(0.22, 0.34, 1.7, 8, P.trunk, 0.10, 2.3, 0, 0, 0, 0.10, 0.05);\n  g.cyl(0.13, 0.26, 1.6, 7, P.trunk, -0.06, 3.8, 0.05, 0, 0, -0.08, 0.05);\n  for (let i = 0; i < 6; i++) { const a = i / 6 * Math.PI * 2 + 0.3; g.cone(0.20, 1.05, 5, shade(P.trunk, 0.86), Math.cos(a) * 0.42, 0.28, Math.sin(a) * 0.42, Math.sin(a) * 1.15, 0, -Math.cos(a) * 1.15); }\n  g.cyl(0.08, 0.14, 1.5, 6, P.trunk, 0.55, 3.5, 0.15, 0.15, 0, -0.75);\n  g.cyl(0.08, 0.13, 1.3, 6, P.trunk, -0.5, 3.7, -0.15, -0.2, 0, 0.7);\n  crown(g, oakC, [\n    [2.1, 0, 4.15, 0, 1.25, 0.62, 1.25, 0.2],\n    [1.7, 1.15, 4.75, 0.45, 1.15, 0.6, 1.15, 0.18], [1.65, -1.1, 4.8, -0.4, 1.15, 0.6, 1.15, 0.18],\n    [1.45, 0.15, 5.45, 0.85, 1.1, 0.58, 1.1, 0.16], [1.4, -0.2, 5.5, -0.85, 1.1, 0.58, 1.1, 0.16],\n    [1.15, 1.5, 5.0, -0.55, 1.05, 0.6, 1.05, 0.15], [1.1, -1.55, 5.05, 0.5, 1.05, 0.6, 1.05, 0.15],\n    [0.95, 0.1, 6.25, 0, 1.1, 0.75, 1.1, 0.12],\n    [0.6, 0.3, 6.95, 0.25, 1, 0.8, 1, 0.1], [0.55, -0.25, 7.0, -0.3, 1, 0.8, 1, 0.1],\n  ]);\n  const oakH3 = g.build();\n  g = new GB(1012);\n  g.cyl(0.2, 0.32, 2.2, 6, P.trunk, 0, 1.1, 0);\n  g.ico(1.6, oakC[0], 0, 3.6, 0, 1.1, 0.85, 1.1, 0.12, 1);\n  out[0] = { high: markShared(bakeShade(oakH3, 0, 7.2, 0.55, 1.18)), low: markShared(bakeShade(g.build(), 0, 4.8, 0.6, 1.14)) };\n  // Сосна-шпиль: 9 узких ярусов, высота ~9 м — «мачта» леса\n  const pc3 = [0x2c7a48, 0x389354, 0x2a6e42, 0x409c58, 0x34854e];\n  g = new GB(1021);\n  g.cyl(0.16, 0.30, 2.6, 7, P.trunk, 0, 1.3, 0);\n  const pTiers = [[1.5, 1.5, 2.3], [1.32, 1.4, 3.0], [1.16, 1.35, 3.7], [1.0, 1.3, 4.4], [0.85, 1.25, 5.1], [0.7, 1.2, 5.8], [0.56, 1.15, 6.5], [0.42, 1.1, 7.2], [0.3, 1.0, 7.9]];\n  pTiers.forEach(([r, h, y], i) => { g.cone(r, h, 9, pc3[i % 5], 0, y, 0, 0, i * 0.5, 0, 0.14); g.cone(r * 0.8, h * 0.5, 9, shade(pc3[i % 5], 0.76), 0, y - h * 0.34, 0, 0, i * 0.5 + 0.25, 0, 0.06); });\n  g.cone(0.18, 0.8, 6, pc3[4], 0, 8.6, 0);\n  const pineH3 = g.build();\n  g = new GB(1022);\n  g.cyl(0.14, 0.22, 2.0, 5, P.trunk, 0, 1.0, 0);\n  g.cone(1.55, 6.6, 7, pc3[0], 0, 4.9, 0);\n  out[1] = { high: markShared(bakeShade(pineH3, 0.5, 8.8, 0.56, 1.16)), low: markShared(bakeShade(g.build(), 0.5, 6.4, 0.6, 1.12)) };\n  // Берёза-двойчатка: два белых ствола, воздушная приподнятая крона\n  const bc3 = [0xa5d44e, 0xbcd960, 0x8fc744, 0x9ccf4c];\n  g = new GB(1031);\n  g.cyl(0.11, 0.18, 3.4, 7, P.birchTrunk, 0, 1.7, 0);\n  g.cyl(0.08, 0.13, 2.6, 6, P.birchTrunk, 0.42, 2.6, 0.08, 0, 0, -0.14);\n  for (let i = 0; i < 12; i++) g.box(0.09, 0.04, 0.16, 0x34332f, 0.11 * (i % 2 ? 1 : -1), 0.4 + i * 0.27, 0.05 * (i % 3 - 1), 0, i * 1.7, 0);\n  g.cyl(0.05, 0.09, 1.2, 5, P.birchTrunk, 0.62, 4.1, 0.1, 0.2, 0, -0.5);\n  crown(g, bc3, [\n    [0.95, 0, 4.6, 0, 1.0, 0.8, 1.0, 0.2], [0.7, 0.55, 5.0, 0.3, 1, 0.85, 1, 0.15], [0.65, -0.5, 5.05, -0.3, 1, 0.85, 1, 0.15],\n    [0.55, 0.6, 5.5, -0.35, 1, 0.9, 1, 0.12], [0.5, -0.45, 5.55, 0.3, 1, 0.9, 1, 0.12],\n    [0.45, 0.15, 6.1, 0.1, 1, 0.95, 1, 0.1], [0.4, 0.55, 6.3, -0.2, 1, 0.95, 1, 0.1],\n  ]);\n  const birchH3 = g.build();\n  g = new GB(1032);\n  g.cyl(0.1, 0.15, 3.2, 5, P.birchTrunk, 0, 1.6, 0);\n  g.ico(1.0, bc3[0], 0, 4.0, 0, 0.9, 1.0, 0.9, 0.1, 1);\n  out[2] = { high: markShared(bakeShade(birchH3, 0.5, 6.2, 0.68, 1.14)), low: markShared(bakeShade(g.build(), 0.5, 5.0, 0.7, 1.1)) };\n  // Древний исполин v3: мощнейший ствол с 8 контрфорсами, 4 ветви, крона в 3 яруса, ~11 м\n  const ac3 = [0x3f8f38, 0x4aa040, 0x36803a, 0x55a848, 0x449242];\n  g = new GB(1041);\n  g.cyl(0.6, 1.1, 2.6, 9, P.ancientTrunk, 0, 1.3, 0, 0, 0, 0, 0.08);\n  g.cyl(0.44, 0.72, 2.6, 9, P.ancientTrunk, 0, 3.6, 0, 0, 0, 0, 0.06);\n  for (let i = 0; i < 8; i++) { const a = i / 8 * Math.PI * 2; g.cone(0.3, 1.6, 5, shade(P.ancientTrunk, 0.88), Math.cos(a) * 1.0, 0.5, Math.sin(a) * 1.0, Math.sin(a) * 1.1, 0, -Math.cos(a) * 1.1); }\n  g.cyl(0.16, 0.3, 2.8, 6, P.ancientTrunk, 1.3, 5.0, 0, 0.1, 0, -0.9);\n  g.cyl(0.16, 0.3, 2.6, 6, P.ancientTrunk, -1.25, 5.1, 0.2, -0.12, 0, 0.85);\n  g.cyl(0.14, 0.26, 2.4, 6, P.ancientTrunk, 0.15, 5.2, -1.2, -0.85, 0, 0.05);\n  g.cyl(0.14, 0.26, 2.3, 6, P.ancientTrunk, -0.1, 5.0, 1.25, 0.8, 0, 0.05);\n  crown(g, ac3, [\n    [3.0, 0, 7.4, 0, 1.2, 0.62, 1.2, 0.26],\n    [2.3, 1.7, 6.6, 0.5, 1.1, 0.66, 1.1, 0.22], [2.25, -1.7, 6.7, -0.55, 1.1, 0.66, 1.1, 0.22],\n    [2.0, 2.3, 7.6, -0.5, 1.1, 0.62, 1.1, 0.2], [1.95, -2.35, 7.7, 0.45, 1.1, 0.62, 1.1, 0.2],\n    [1.7, 0.2, 8.6, 0.7, 1.05, 0.6, 1.05, 0.18], [1.65, -0.25, 8.7, -0.75, 1.05, 0.6, 1.05, 0.18],\n    [1.3, 1.4, 9.5, 0.3, 1.0, 0.7, 1.0, 0.15], [1.25, -1.45, 9.6, -0.35, 1.0, 0.7, 1.0, 0.15],\n    [0.9, 0.1, 10.4, 0, 1.05, 0.85, 1.05, 0.12],\n  ]);\n  const ancH3 = g.build();\n  g = new GB(1042);\n  g.cyl(0.5, 0.75, 4.4, 6, P.ancientTrunk, 0, 2.2, 0);\n  g.ico(2.9, ac3[0], 0, 6.8, 0, 1.15, 0.75, 1.15, 0.18, 1);\n  out[3] = { high: markShared(bakeShade(ancH3, 0, 10.6, 0.5, 1.16)), low: markShared(bakeShade(g.build(), 0, 9.2, 0.55, 1.12)) };\n  return out;\n}\nfunction rockGeometriesBase() {",
+    ]],
+  },
+  {
+    file: 'public/js/models.js',
+    desc: 'v3: скалы и руды с нуля (rockGeometriesV3) — кластеры гранёных глыб, кристаллы',
+    pairs: [[
+      "  out[9] = { high: markShared(g.build()) };\n  return out;\n}",
+      "  out[9] = { high: markShared(g.build()) };\n  return out;\n}\n\n// ---- «Версия 3»: скалы и рудные узлы с нуля; индексы и {high, low} сохранены ----\nfunction rockGeometriesV3() {\n  const base = rockGeometriesBase(), P = PALETTE;\n  // валун-кластер: 5 гранёных глыб + пласт породы\n  let g = new GB(2051);\n  g.ico(1.35, P.rock[0], 0, 0.75, 0, 1.3, 0.9, 1.15, 0.35, 1);\n  g.dodec(0.95, P.rock[1], 1.05, 0.5, 0.6, 1.05, 0.85, 1, 0.2, 0.6);\n  g.dodec(0.8, P.rock[2], -0.95, 0.45, -0.5, 1.1, 0.9, 1.05, 0.18, 1.2);\n  g.dodec(0.62, shade(P.rock[0], 0.9), -0.35, 0.32, 1.1, 1, 0.8, 1, 0.12, 0.3);\n  g.dodec(0.5, shade(P.rock[1], 0.94), 0.55, 0.28, -1.05, 1, 0.85, 1, 0.1, 0.9);\n  g.box(2.6, 0.14, 0.5, shade(P.rock[2], 0.97), 0.3, 1.15, 0.35, 0, 0.5, 0.18);\n  base[4] = { high: markShared(bakeMoss(g.build(), 0x6f9d40, 0.5)), low: base[4].low };\n  // железо: тёмный кряж с ржавыми пластинами\n  g = new GB(2053);\n  g.ico(1.3, P.rockDark, 0, 0.72, 0, 1.2, 0.92, 1.05, 0.32, 1);\n  g.dodec(0.85, shade(P.rockDark, 0.9), -0.9, 0.4, 0.45, 1, 0.85, 1, 0.16, 0.5);\n  g.dodec(0.7, P.rock[1], 0.85, 0.32, -0.6, 1, 0.85, 1, 0.14, 0.8);\n  for (let i = 0; i < 11; i++) { const a = i / 11 * Math.PI * 2; g.box(0.3 + (i % 3) * 0.08, 0.24 + (i % 2) * 0.1, 0.26, i % 2 ? P.ironVein : 0xe0915a, Math.cos(a) * 1.05, 0.5 + (i % 3) * 0.3, Math.sin(a) * 0.92, a, i * 0.7, 0.5); }\n  g.box(0.9, 0.16, 0.5, shade(P.rockDark, 1.12), -0.15, 1.5, 0.15, 0.2, 0.4, 0.1);\n  base[5] = { high: markShared(bakeMoss(g.build(), 0x6f9440, 0.28)), low: base[5].low };\n  // золото: светлая скала-«крепость» с самородками и тремя жилами\n  g = new GB(2055);\n  g.ico(1.25, P.rock[2], 0, 0.68, 0, 1.2, 0.9, 1.1, 0.3, 1);\n  g.dodec(0.75, P.rock[0], 0.9, 0.4, -0.35, 1, 0.85, 1, 0.16, 0.4);\n  g.dodec(0.6, shade(P.rock[2], 0.92), -0.8, 0.35, 0.55, 1, 0.8, 1, 0.14, 1.1);\n  for (let i = 0; i < 12; i++) { const a = i / 12 * Math.PI * 2 + 0.3; g.dodec(0.17 + (i % 3) * 0.07, i % 3 ? P.goldVein : 0xffe08a, Math.cos(a) * 0.95, 0.45 + (i % 4) * 0.24, Math.sin(a) * 0.85, 1.2, 0.8, 1, 0.04, a); }\n  g.box(1.9, 0.09, 0.15, 0xe9b93a, 0.1, 0.9, 0.7, 0, 0.3, 0.35);\n  g.box(1.6, 0.09, 0.15, 0xd8a52e, -0.55, 0.62, -0.62, 0, -0.8, 0.3);\n  base[6] = { high: markShared(bakeMoss(g.build(), 0x6f9440, 0.28)), low: base[6].low };\n  // изумруд: тёмная порода + большая друза из 7 кристаллов\n  g = new GB(2057);\n  g.ico(1.25, P.rockDark, 0, 0.6, 0, 1.2, 0.85, 1.1, 0.3, 1);\n  g.dodec(0.7, P.rock[1], 0.9, 0.35, -0.4, 1, 0.85, 1, 0.16, 0.6);\n  crystal(g, P.emeraldVein, 0x9dffc8, 0, 1.7, 0, 1.6, 0.28, 0.06, -0.08);\n  for (let i = 0; i < 6; i++) { const a = i / 6 * Math.PI * 2 + 0.2, t = 0.55 + (i % 3) * 0.12; crystal(g, i % 2 ? P.emeraldVein : 0x22b868, 0x8dffbe, Math.cos(a) * 0.8, 1.0 + (i % 3) * 0.14, Math.sin(a) * 0.7, 0.65 + (i % 3) * 0.3, 0.15 + (i % 2) * 0.05, Math.sin(a) * t, -Math.cos(a) * t); }\n  base[10] = { high: markShared(bakeMoss(g.build(), 0x6f9440, 0.2)), low: base[10].low };\n  // алмаз: бледная порода + 7 голубых кристаллов с белыми остриями\n  g = new GB(2059);\n  g.ico(1.2, 0x6d6c68, 0, 0.58, 0, 1.2, 0.85, 1.1, 0.3, 1);\n  crystal(g, P.diamondVein, 0xf2fdff, 0.05, 1.85, 0, 1.7, 0.32, -0.06, 0.1);\n  for (let i = 0; i < 6; i++) { const a = i / 6 * Math.PI * 2, t = 0.5 + (i % 2) * 0.2; crystal(g, i % 2 ? P.diamondVein : 0xbff4fb, 0xffffff, Math.cos(a) * 0.78, 1.0 + (i % 3) * 0.14, Math.sin(a) * 0.68, 0.8 + (i % 3) * 0.3, 0.18 + (i % 2) * 0.05, Math.sin(a) * t, -Math.cos(a) * t); }\n  base[11] = { high: markShared(bakeMoss(g.build(), 0x6f9440, 0.12)), low: base[11].low };\n  // обсидиан: чёрный монолит-«клык» + фиолетовые светящиеся кристаллы\n  g = new GB(2061);\n  g.ico(1.2, 0x1a1224, 0, 0.6, 0, 1.25, 0.9, 1.1, 0.26, 1);\n  g.dodec(0.85, 0x28173d, 0.6, 0.5, 0.4, 1.05, 0.75, 1, 0.12, 0.5);\n  g.box(0.85, 2.6, 0.85, 0x201532, -0.3, 1.6, -0.1, 0.12, 0.5, 0.2);\n  crystal(g, P.obsidianVein, 0xc7a0ff, 0.35, 3.0, 0.1, 1.2, 0.24, 0.14, -0.1);\n  for (let i = 0; i < 6; i++) { const a = i / 6 * Math.PI * 2 + 0.3, t = 0.52 + (i % 2) * 0.18; crystal(g, i % 2 ? P.obsidianVein : 0x3b1f5e, 0xd9b8ff, Math.cos(a) * 0.8, 1.0 + (i % 3) * 0.14, Math.sin(a) * 0.7, 0.75 + (i % 3) * 0.26, 0.16 + (i % 2) * 0.05, Math.sin(a) * t, -Math.cos(a) * t); }\n  base[12] = { high: markShared(g.build()), low: base[12].low };\n  return base;\n}\nexport function rockGeometries() { return SKIN3 ? rockGeometriesV3() : rockGeometriesBase(); }",
+    ]],
+  },
+  {
+    file: 'public/js/models.js',
+    desc: 'v3: портал шахты — арочный оголовок с крышей и фонарями',
+    pairs: [[
+      "  // портал\n  g.box(0.5, H + 1.0, 0.5, 0x7a5430, -HW - 0.1, (H + 1.0) / 2, 0.1);\n  g.box(0.5, H + 1.0, 0.5, 0x7a5430, HW + 0.1, (H + 1.0) / 2, 0.1);\n  g.box(HW * 2 + 1.6, 0.55, 0.6, 0x6b4a2a, 0, H + 0.6, 0.1);\n  g.box(1.6, 0.6, 0.12, 0xc9a66b, 0, H + 1.25, -0.1);\n  g.oct(0.2, oreCol, 0, H + 1.25, -0.2, 0, 0, 0, 1, 1, 0.4);",
+      "  if (!SKIN3) {\n    // портал (классика)\n    g.box(0.5, H + 1.0, 0.5, 0x7a5430, -HW - 0.1, (H + 1.0) / 2, 0.1);\n    g.box(0.5, H + 1.0, 0.5, 0x7a5430, HW + 0.1, (H + 1.0) / 2, 0.1);\n    g.box(HW * 2 + 1.6, 0.55, 0.6, 0x6b4a2a, 0, H + 0.6, 0.1);\n    g.box(1.6, 0.6, 0.12, 0xc9a66b, 0, H + 1.25, -0.1);\n    g.oct(0.2, oreCol, 0, H + 1.25, -0.2, 0, 0, 0, 1, 1, 0.4);\n  } else {\n    // «Версия 3»: арочный оголовок с двускатной крышей, вывеской руды и фонарями\n    g.cyl(0.26, 0.36, H + 1.7, 7, 0x6e4a2c, -HW - 0.15, (H + 1.7) / 2, 0.1);\n    g.cyl(0.26, 0.36, H + 1.7, 7, 0x6e4a2c, HW + 0.15, (H + 1.7) / 2, 0.1);\n    g.box(HW * 2 + 2.0, 0.3, 0.34, 0x7a5430, 0, H + 1.4, 0.1);\n    g.box(HW * 2 + 2.1, 0.14, 1.9, 0x8a6136, 0, H + 1.72, 0.45);\n    g.box(HW * 2 + 2.1, 0.14, 1.9, 0x5e3f26, 0, H + 1.98, 0.35, 0.62, 0, 0);\n    g.box(1.9, 0.5, 0.12, 0xc9a66b, 0, H + 1.55, -0.3);\n    g.oct(0.24, oreCol, 0, H + 1.55, -0.42, 0, 0, 0, 1, 1, 0.4);\n    g.oct(0.14, oreCol2, 0.24, H + 1.68, -0.38, 0, 0.5, 0, 1, 1, 0.3);\n    for (const sx of [-HW - 0.55, HW + 0.55]) {\n      g.box(0.22, 0.5, 0.22, 0x4d443c, sx, 0.65, 0.3);\n      g.box(0.3, 0.24, 0.3, 0xffe9b0, sx, 1.0, 0.3);\n    }\n  }",
+    ]],
+  },
+  {
+    file: 'public/js/models.js',
+    desc: 'v3: отвалы породы и друза руды у входа в шахту',
+    pairs: [[
+      "  // камни-«ступени» по бокам портала (стоят на земле, не перекрывают проход)\n  for (const sd of [-1, 1]) {\n    g.dodec(1.05 + r() * 0.25, pick(P.rock, r), sd * (HW + 1.45), 0.35, -0.55, 1.1, 0.8, 1.0, 0.12, r() * 3);\n    g.dodec(0.6 + r() * 0.2, pick(P.rock, r), sd * (HW + 2.6), 0.2, -1.4, 1, 0.75, 1, 0.1, r() * 3);\n  }",
+      "  // камни-«ступени» по бокам портала (стоят на земле, не перекрывают проход)\n  for (const sd of [-1, 1]) {\n    g.dodec(1.05 + r() * 0.25, pick(P.rock, r), sd * (HW + 1.45), 0.35, -0.55, 1.1, 0.8, 1.0, 0.12, r() * 3);\n    g.dodec(0.6 + r() * 0.2, pick(P.rock, r), sd * (HW + 2.6), 0.2, -1.4, 1, 0.75, 1, 0.1, r() * 3);\n  }\n  if (SKIN3) {\n    // «Версия 3»: террикончики отвалов и друза руды, подсвечивающая вход\n    g.dodec(1.5 + r() * 0.3, shade(P.rock[1], 0.9), -(HW + 3.6), 0.42, 1.8 + r(), 1.25, 0.75, 1.1, 0.12, r() * 3);\n    g.dodec(1.1 + r() * 0.25, shade(P.rock[0], 0.92), HW + 3.8, 0.34, 2.2 + r(), 1.15, 0.7, 1.05, 0.1, r() * 3);\n    g.dodec(0.8, shade(P.rock[2], 0.95), -(HW + 2.7), 0.26, -2.0, 1.1, 0.65, 1, 0.08, r() * 3);\n    for (let i = 0; i < 5; i++) {\n      const a = i / 5 * Math.PI * 2 + r();\n      crystal(g, oreCol, oreCol2, Math.cos(a) * (HW + 0.9), 0.5 + (i % 3) * 0.25, 1.35 + Math.sin(a) * 0.5, 0.5 + (i % 2) * 0.3, 0.12 + (i % 2) * 0.04, Math.sin(a) * 0.4, -Math.cos(a) * 0.4);\n    }\n  }",
+    ]],
+  },
+  {
+    file: 'public/js/models.js',
+    desc: 'v3: кристалл Сердца — 8 граней, пояс, выше остриё',
+    pairs: [[
+      "export function heartStoneGeometry() {\n  const pts = [];",
+      "export function heartStoneGeometry() {\n  if (SKIN3) {\n    // «Версия 3»: гранёный кристалл — восьмиугольный пояс, второе кольцо выше, остриё выше\n    const pts = [];\n    const top = new THREE.Vector3(0, 2.75, 0), bot = new THREE.Vector3(0, -1.7, 0);\n    const ring = [], ring2 = [];\n    for (let i = 0; i < 8; i++) { const a = i / 8 * Math.PI * 2; ring.push(new THREE.Vector3(Math.cos(a) * 1.05, 0, Math.sin(a) * 1.05)); ring2.push(new THREE.Vector3(Math.cos(a + 0.4) * 0.72, 1.25, Math.sin(a + 0.4) * 0.72)); }\n    const tri = (a, b, c) => pts.push(a.x, a.y, a.z, b.x, b.y, b.z, c.x, c.y, c.z);\n    for (let i = 0; i < 8; i++) {\n      const a = ring[i], b = ring[(i + 1) % 8], c = ring2[i], d = ring2[(i + 1) % 8];\n      tri(a, c, b); tri(b, c, d);\n      tri(c, top, d);\n      tri(bot, a, b);\n    }\n    const g3 = new THREE.BufferGeometry();\n    g3.setAttribute('position', new THREE.Float32BufferAttribute(pts, 3));\n    g3.computeVertexNormals();\n    return g3;\n  }\n  const pts = [];",
+    ]],
+  },
+  {
+    file: 'public/js/scene.js',
+    desc: 'v3: палитра мира — рассветное небо, тёплая трава, бирюзовая вода',
+    pairs: [[
+      "  water: 0x45c8c0, waterDeep: 0x0f6494,\n});",
+      "  water: 0x45c8c0, waterDeep: 0x0f6494,\n});\n// ---- «Версия 3»: палитра с нуля — рассветное небо, тёплая зелень, бирюзовая вода ----\nexport const SKIN3 = (() => { try { return localStorage.getItem('uiSkin') === 'v3'; } catch (e) { return false; } })();\nif (SKIN3) Object.assign(PALETTE, {\n  skyTop: 0x2e5fb8, skyHorizon: 0xf2d9b0, fog: 0xe3d5c0,\n  hemiSky: 0xcfe0ff, hemiGround: 0x6a8f45,\n  grass: [0x7cc84e, 0x6abd40, 0x8ed45c, 0x72c245],\n  grassDark: [0x478c31, 0x529c3b, 0x3f842d],\n  sand: 0xecd9a4, rock: [0x8f9188, 0x7f817b, 0x9c9e96],\n  water: 0x3fd4c4, waterDeep: 0x0a5c8c,\n});",
+    ]],
+  },
+  {
+    file: 'public/js/scene.js',
+    desc: 'v3: экспозиция 1.1',
+    pairs: [[
+      "renderer.toneMappingExposure = SKIN2 ? 1.06 : 1.0;   // v2 — чуть ярче и теплее",
+      "renderer.toneMappingExposure = SKIN3 ? 1.1 : SKIN2 ? 1.06 : 1.0;   // v3 — ярче; v2 — чуть ярче и теплее",
+    ]],
+  },
+  {
+    file: 'public/js/scene.js',
+    desc: 'v3: свет — рассветное солнце, густое небо, тёплое заполнение',
+    pairs: [
+      [
+        "    const hemi = this.hemi = new THREE.HemisphereLight(SKIN2 ? 0xd8e6ff : 0xc8e2ff, SKIN2 ? 0x7a9a52 : 0x86784f, SKIN2 ? 1.12 : 1.0);",
+        "    const hemi = this.hemi = new THREE.HemisphereLight(SKIN3 ? 0xd2e2ff : SKIN2 ? 0xd8e6ff : 0xc8e2ff, SKIN3 ? 0x6a8f45 : SKIN2 ? 0x7a9a52 : 0x86784f, SKIN3 ? 1.18 : SKIN2 ? 1.12 : 1.0);",
+      ],
+      [
+        "    const amb = new THREE.AmbientLight(SKIN2 ? 0xcfd8ff : 0xbfd4ff, SKIN2 ? 0.16 : 0.12);",
+        "    const amb = new THREE.AmbientLight(SKIN3 ? 0xcfe0ff : SKIN2 ? 0xcfd8ff : 0xbfd4ff, SKIN3 ? 0.18 : SKIN2 ? 0.16 : 0.12);",
+      ],
+      [
+        "    const sun = this.sun = new THREE.DirectionalLight(SKIN2 ? 0xfff3da : 0xffe2b4, SKIN2 ? 3.1 : 2.95);",
+        "    const sun = this.sun = new THREE.DirectionalLight(SKIN3 ? 0xfff6e2 : SKIN2 ? 0xfff3da : 0xffe2b4, SKIN3 ? 3.2 : SKIN2 ? 3.1 : 2.95);",
+      ],
+    ],
+  },
+  {
+    file: 'public/js/scene.js',
+    desc: 'v3: вода — светящаяся бирюза, тёплые блики',
+    pairs: [[
+      "      cShallow: { value: new THREE.Color(SKIN2 ? 0x49e0d2 : 0x4fd6d2) }, cDeep: { value: new THREE.Color(SKIN2 ? 0x0d5a94 : 0x13608f) },\n      cSky: { value: new THREE.Color(SKIN2 ? 0xd2ecf2 : 0xbfe0f2) }, cSun: { value: new THREE.Color(SKIN2 ? 0xfff4dc : 0xfff1d6) }, cFoam: { value: new THREE.Color(SKIN2 ? 0xf8feff : 0xf4fbff) },",
+      "      cShallow: { value: new THREE.Color(SKIN3 ? 0x53e8d6 : SKIN2 ? 0x49e0d2 : 0x4fd6d2) }, cDeep: { value: new THREE.Color(SKIN3 ? 0x0a5488 : SKIN2 ? 0x0d5a94 : 0x13608f) },\n      cSky: { value: new THREE.Color(SKIN3 ? 0xdaf2f0 : SKIN2 ? 0xd2ecf2 : 0xbfe0f2) }, cSun: { value: new THREE.Color(SKIN3 ? 0xfff8e8 : SKIN2 ? 0xfff4dc : 0xfff1d6) }, cFoam: { value: new THREE.Color(SKIN3 ? 0xfaffff : SKIN2 ? 0xf8feff : 0xf4fbff) },",
+    ]],
+  },
+  {
+    file: 'public/js/scene.js',
+    desc: 'v3: солнце в шейдере неба — теплее',
+    pairs: [[
+      "        fogC: { value: new THREE.Color(PALETTE.fog) }, sunC: { value: new THREE.Color(0xffd9a0) },",
+      "        fogC: { value: new THREE.Color(PALETTE.fog) }, sunC: { value: new THREE.Color(SKIN3 ? 0xffe2b4 : 0xffd9a0) },",
+    ]],
+  },
+  {
+    file: 'public/js/scene.js',
+    desc: 'v3: bloom ×1.28 — мягкое свечение',
+    pairs: [[
+      "    if (this.bloom) this.bloom.strength = A.bloom + (N.bloom - A.bloom) * n;",
+      "    if (this.bloom) { this.bloom.strength = A.bloom + (N.bloom - A.bloom) * n; if (SKIN3) this.bloom.strength *= 1.28; }",
+    ]],
+  },
+  {
+    file: 'public/js/thumbs.js',
+    desc: 'v3: кэш иконок третьей версии отдельно (сигнатура v3-v3)',
+    pairs: [
+      [
+        "export const THUMB_URL = {};          // ключ -> blob:URL\n// «Версия 2» оформления меняет мир — иконки перегенерируются в свой кэш (v3-v2)\nconst SKIN2 = (() => { try { return localStorage.getItem('uiSkin') === 'v2'; } catch (e) { return false; } })();",
+        "export const THUMB_URL = {};          // ключ -> blob:URL\n// «Версия 2» оформления меняет мир — иконки перегенерируются в свой кэш (v3-v2)\nconst SKIN2 = (() => { try { return localStorage.getItem('uiSkin') === 'v2'; } catch (e) { return false; } })();\n// «Версия 3» — свой кэш (v3-v3): новые модели меняют превью\nconst SKIN3 = (() => { try { return localStorage.getItem('uiSkin') === 'v3'; } catch (e) { return false; } })();",
+      ],
+      [
+        "  return 'v3' + (SKIN2 ? '-v2' : '') + '|' + Object.keys(ITEMS).sort().join(',') + '|' + Object.keys(BUILDINGS).sort().join(',') + '|' + Object.keys(CARRIAGES).sort().join(',') + '|' + JSON.stringify(MAT_COLOR);",
+        "  return 'v3' + (SKIN2 ? '-v2' : SKIN3 ? '-v3' : '') + '|' + Object.keys(ITEMS).sort().join(',') + '|' + Object.keys(BUILDINGS).sort().join(',') + '|' + Object.keys(CARRIAGES).sort().join(',') + '|' + JSON.stringify(MAT_COLOR);",
+      ],
+    ],
+  },
+  {
+    file: 'public/js/icons.js',
+    desc: 'v3: новые минималистичные иконки вкладок и кнопок',
+    pairs: [[
+      "// снимок исходных SVG (для холста подписей) и объёмные иконки предметов\nexport const ICONS_SVG = Object.assign({}, ICONS);",
+      "// снимок исходных SVG (для холста подписей) и объёмные иконки предметов\nexport const ICONS_SVG = Object.assign({}, ICONS);\n\n// ---- «Версия 3»: новые иконки — тонкая линия, единый минимальный стиль ----\nconst SKIN3 = (() => { try { return localStorage.getItem('uiSkin') === 'v3'; } catch (e) { return false; } })();\nif (SKIN3) Object.assign(ICONS, {\n  squad: S('<circle cx=\"8.4\" cy=\"7.2\" r=\"2.7\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.8\"/><path d=\"M3.2 19.4c0-3.4 2.3-5.6 5.2-5.6s5.2 2.2 5.2 5.6\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.8\" stroke-linecap=\"round\"/><circle cx=\"16.6\" cy=\"8.6\" r=\"2.1\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.6\" opacity=\".75\"/><path d=\"M14.8 13.9c2.8-.4 6 .9 6 4.4\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.6\" stroke-linecap=\"round\" opacity=\".75\"/>'),\n  heart: S('<path d=\"M12 2.6 18 9l-6 12.4L6 9z\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.8\" stroke-linejoin=\"round\"/><path d=\"M6 9h12M12 2.6 9.4 9 12 21.4M12 2.6l2.6 6.4L12 21.4\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.1\" opacity=\".6\" stroke-linejoin=\"round\"/>'),\n  build: S('<rect x=\"4\" y=\"9\" width=\"16\" height=\"11\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.8\"/><path d=\"M4 14.5h16M9.3 9v5.5M14.6 9v5.5M6.6 14.5V20M12 14.5V20M17.3 14.5V20\" stroke=\"currentColor\" stroke-width=\"1.2\" opacity=\".65\"/><path d=\"M12 9V6.2h4.2\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.8\" stroke-linecap=\"round\"/>'),\n  craft: S('<path d=\"M4.5 7.5h11c-.6 2.4-2.3 3.7-4.8 4h-.4v3.6l2.6 3h-5.8l2.6-3v-3.6h-.4C6.8 11.2 5.1 9.9 4.5 7.5z\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.7\" stroke-linejoin=\"round\"/><path d=\"M16.2 5.3c2.6.4 3.6 1.2 3.6 2.2h-4\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.7\" stroke-linecap=\"round\"/>'),\n  coins: S('<ellipse cx=\"12\" cy=\"6.6\" rx=\"6.6\" ry=\"2.5\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.7\"/><path d=\"M5.4 6.6v5.2c0 1.4 3 2.5 6.6 2.5s6.6-1.1 6.6-2.5V6.6\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.7\"/><path d=\"M5.4 11.8V17c0 1.4 3 2.5 6.6 2.5s6.6-1.1 6.6-2.5v-5.2\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.7\"/>'),\n  gear: S('<circle cx=\"12\" cy=\"12\" r=\"3.1\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.7\"/><path d=\"M12 2.8v2.6M12 18.6v2.6M2.8 12h2.6M18.6 12h2.6M5.5 5.5l1.9 1.9M16.6 16.6l1.9 1.9M18.5 5.5l-1.9 1.9M7.4 16.6l-1.9 1.9\" stroke=\"currentColor\" stroke-width=\"1.7\" stroke-linecap=\"round\"/>'),\n  chat: S('<path d=\"M4 6.5A2.5 2.5 0 0 1 6.5 4h11A2.5 2.5 0 0 1 20 6.5v7a2.5 2.5 0 0 1-2.5 2.5H10l-4.6 4v-4h1.1A2.5 2.5 0 0 1 4 13.5z\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.7\" stroke-linejoin=\"round\"/>'),\n  online: S('<circle cx=\"9.2\" cy=\"8\" r=\"2.9\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.7\"/><path d=\"M3.6 19.2c0-3.2 2.4-5.2 5.6-5.2s5.6 2 5.6 5.2\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.7\" stroke-linecap=\"round\"/><circle cx=\"17\" cy=\"9.2\" r=\"2\" fill=\"currentColor\" opacity=\".7\"/><path d=\"M16.4 13.6c2.5.2 4.2 1.7 4.2 4.2\" stroke=\"currentColor\" stroke-width=\"1.6\" fill=\"none\" stroke-linecap=\"round\" opacity=\".7\"/>'),\n  trade: S('<path d=\"M12 3.6v16.8M5.4 20.4h13.2M6.6 6.2h10.8M7.8 6.2 5 12.4h5.6zM16.2 6.2l-2.8 6.2h5.6z\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.6\" stroke-linejoin=\"round\"/><circle cx=\"5\" cy=\"14.6\" r=\"1.6\" fill=\"currentColor\" opacity=\".8\"/><circle cx=\"19\" cy=\"14.6\" r=\"1.6\" fill=\"currentColor\" opacity=\".8\"/>'),\n  trophy: S('<path d=\"M8 3.6h8v4.6a4 4 0 0 1-8 0z\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.7\"/><path d=\"M8 5H4.6a3.4 3.4 0 0 0 3.6 3.6M16 5h3.4a3.4 3.4 0 0 1-3.6 3.6M12 12.2v3M8.6 19.8h6.8l-.8-2.6H9.4z\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.7\" stroke-linejoin=\"round\"/>'),\n  units: S('<path d=\"M12 2.8 19 5.4v5.4c0 4.8-3 8.2-7 9.6-4-1.4-7-4.8-7-9.6V5.4z\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.8\" stroke-linejoin=\"round\"/><path d=\"M12 6.6 15.8 8v3c0 2.8-1.6 4.8-3.8 5.8-2.2-1-3.8-3-3.8-5.8V8z\" fill=\"currentColor\" opacity=\".28\"/>'),\n});",
+    ]],
+  },
+  {
+    file: 'public/js/hud.js',
+    desc: 'v3: пункт «Версия 3» в выборе оформления',
+    pairs: [[
+      "${[['classic', 'Классика (оригинал)'], ['v2', 'Версия 2 — новый стиль']].map(([v, n]) => `<option value=\"${v}\"${(function () { try { return localStorage.getItem('uiSkin') === 'v2' ? 'v2' : 'classic'; } catch (e) { return 'classic'; } })() === v ? ' selected' : ''}>${n}</option>`).join('')}",
+      "${[['classic', 'Классика (оригинал)'], ['v2', 'Версия 2 — новый стиль'], ['v3', 'Версия 3 — новые модели и интерфейс']].map(([v, n]) => `<option value=\"${v}\"${(function () { try { const s = localStorage.getItem('uiSkin'); return (s === 'v2' || s === 'v3') ? s : 'classic'; } catch (e) { return 'classic'; } })() === v ? ' selected' : ''}>${n}</option>`).join('')}",
+    ]],
+  },
+  {
+    file: 'public/js/hud.js',
+    desc: 'v3: обработчик оформления понимает три стиля',
+    pairs: [[
+      "      if (el.dataset.inp === 'skin') {\n        try { localStorage.setItem('uiSkin', el.value); } catch (e) { /* нет localStorage */ }\n        const l = document.getElementById('cssV2'); if (l) l.disabled = el.value !== 'v2';\n        this.toast(el.value === 'v2' ? 'Оформление «Версия 2»: интерфейс обновился; мир станет новым после перезагрузки страницы (F5)' : 'Классическое оформление: интерфейс обновился; мир станет прежним после перезагрузки страницы (F5)', 'info');\n      }",
+      "      if (el.dataset.inp === 'skin') {\n        try { localStorage.setItem('uiSkin', el.value); } catch (e) { /* нет localStorage */ }\n        const l2 = document.getElementById('cssV2'); if (l2) l2.disabled = el.value !== 'v2';\n        const l3 = document.getElementById('cssV3'); if (l3) l3.disabled = el.value !== 'v3';\n        this.toast(el.value === 'classic' ? 'Классическое оформление: интерфейс обновился; мир станет прежним после перезагрузки страницы (F5)' : 'Оформление «' + (el.value === 'v3' ? 'Версия 3' : 'Версия 2') + '»: интерфейс обновился; мир станет новым после перезагрузки страницы (F5)', 'info');\n      }",
+    ]],
+  },
+  {
+    file: 'public/index.html',
+    desc: 'v3: стили третьей версии (cssV3) + загрузчик двух тем',
+    pairs: [[
+      "<link rel=\"stylesheet\" href=\"/css/newgame.css\">\n<link rel=\"stylesheet\" href=\"/css/v2.css\" id=\"cssV2\" disabled>\n<script>try { if (localStorage.getItem('uiSkin') === 'v2') document.getElementById('cssV2').disabled = false; } catch (e) { /* нет localStorage */ }</script>",
+      "<link rel=\"stylesheet\" href=\"/css/newgame.css\">\n<link rel=\"stylesheet\" href=\"/css/v2.css\" id=\"cssV2\" disabled>\n<link rel=\"stylesheet\" href=\"/css/v3.css\" id=\"cssV3\" disabled>\n<script>try { var sk = localStorage.getItem('uiSkin'); if (sk === 'v2') document.getElementById('cssV2').disabled = false; if (sk === 'v3') document.getElementById('cssV3').disabled = false; } catch (e) { /* нет localStorage */ }</script>",
+    ]],
+  },
+  {
+    file: 'public/js/hud.js',
+    desc: 'v3: вертикальный док — короткие подписи вкладок (длинные обрезаются)',
+    pairs: [[
+      "    for (const b of $('ptabs').children) {\n      if (!b.dataset.tab) continue;\n      b.onclick = () => this.setTab(b.dataset.tab);\n    }",
+      "    for (const b of $('ptabs').children) {\n      if (!b.dataset.tab) continue;\n      b.onclick = () => this.setTab(b.dataset.tab);\n    }\n    // «Версия 3»: вертикальный док слева — короткие подписи (длинные не влезают в колонку)\n    if (function () { try { return localStorage.getItem('uiSkin') === 'v3'; } catch (e) { return false; } }()) {\n      const short = { squad: 'Отряд', base: 'База', build: 'Стройка', craft: 'Крафт', res: 'Валюта' };\n      for (const b of $('ptabs').children) {\n        if (!b.dataset.tab) continue;\n        const n = b.childNodes[b.childNodes.length - 1];\n        if (n && n.nodeType === 3 && short[b.dataset.tab]) n.textContent = short[b.dataset.tab];\n      }\n    }",
+    ]],
+  },
 ];
 
 // Применяет все патчи; возвращает список фактически применённых описаний.

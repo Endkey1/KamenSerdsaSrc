@@ -9,6 +9,8 @@ import { PALETTE, MAT_COLOR, ITEMS, BUILDINGS, CARRIAGES, BASE_RADIUS } from '..
 
 // «Версия 2» оформления: пышнее кроны деревьев (treeGeometries); оригинал не тронут.
 const SKIN2 = (() => { try { return localStorage.getItem('uiSkin') === 'v2'; } catch (e) { return false; } })();
+// «Версия 3»: модели с нуля (деревья, скалы, шахты, Сердце) — uiSkin=v3; оригинал не тронут.
+const SKIN3 = (() => { try { return localStorage.getItem('uiSkin') === 'v3'; } catch (e) { return false; } })();
 import { MINE_LEN, MINE_HALF_W, MINE_MOUND_R, BRIDGE_HALF_W, mulberry32 } from '../shared/terrain.js';
 import { MOUND, moundFront } from '../shared/mine.js';
 import { enhance } from './look.js';
@@ -38,10 +40,10 @@ export function disposeObject3D(root) {
   });
 }
 
-export const vcMat = markShared(enhance(new THREE.MeshLambertMaterial({ vertexColors: true, flatShading: true }), { detail: 0.07 }));
+export const vcMat = markShared(enhance(new THREE.MeshLambertMaterial({ vertexColors: true, flatShading: true }), { detail: SKIN3 ? 0.11 : 0.07 }));
 // постройки: контактная тень у земли + микродетали
-export const bldMat = markShared(enhance(new THREE.MeshLambertMaterial({ vertexColors: true, flatShading: true }), { ao: 0.34, aoH: 1.8, detail: 0.08, scale: 1.3 }));
-export const rockMat = markShared(enhance(new THREE.MeshLambertMaterial({ vertexColors: true, flatShading: true }), { ao: 0.32, aoH: 0.8, detail: 0.12, scale: 2.2 }));
+export const bldMat = markShared(enhance(new THREE.MeshLambertMaterial({ vertexColors: true, flatShading: true }), { ao: SKIN3 ? 0.44 : 0.34, aoH: 1.8, detail: SKIN3 ? 0.12 : 0.08, scale: 1.3 }));
+export const rockMat = markShared(enhance(new THREE.MeshLambertMaterial({ vertexColors: true, flatShading: true }), { ao: SKIN3 ? 0.4 : 0.32, aoH: 0.8, detail: SKIN3 ? 0.16 : 0.12, scale: 2.2 }));
 // Ветер для деревьев и кустов: крона качается тем сильнее, чем выше точка (тень качается вместе с ней)
 export const windUniforms = { uTime: { value: 0 } };
 const WIND_GLSL = `
@@ -65,9 +67,9 @@ function windify(mat, start, amp, key) {
   mat.customProgramCacheKey = () => key;
   return mat;
 }
-export const treeMat = markShared(enhance(windify(new THREE.MeshLambertMaterial({ vertexColors: true, flatShading: true }), 1.4, 0.006, 'wind-tree'), { ao: 0.42, aoH: 2.2, detail: 0.1, scale: 2.4, rim: 0.3 }));
+export const treeMat = markShared(enhance(windify(new THREE.MeshLambertMaterial({ vertexColors: true, flatShading: true }), 1.4, 0.006, 'wind-tree'), { ao: SKIN3 ? 0.5 : 0.42, aoH: 2.2, detail: SKIN3 ? 0.13 : 0.1, scale: 2.4, rim: SKIN3 ? 0.46 : 0.3 }));
 export const treeDepthMat = markShared(windify(new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking }), 1.4, 0.006, 'wind-tree-depth'));
-export const bushMat = markShared(enhance(windify(new THREE.MeshLambertMaterial({ vertexColors: true, flatShading: true }), 0.2, 0.05, 'wind-bush'), { ao: 0.38, aoH: 0.7, detail: 0.1, scale: 3.0, rim: 0.3 }));
+export const bushMat = markShared(enhance(windify(new THREE.MeshLambertMaterial({ vertexColors: true, flatShading: true }), 0.2, 0.05, 'wind-bush'), { ao: SKIN3 ? 0.46 : 0.38, aoH: 0.7, detail: SKIN3 ? 0.13 : 0.1, scale: 3.0, rim: SKIN3 ? 0.44 : 0.3 }));
 export const bushDepthMat = markShared(windify(new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking }), 0.2, 0.05, 'wind-bush-depth'));
 // сезонные биомы: листва, камни и крыши построек перекрашиваются по зоне карты (только вид)
 export const moundMat = markShared(enhance(new THREE.MeshLambertMaterial({ vertexColors: true, flatShading: true }), { detail: 0.07 }));
@@ -250,9 +252,91 @@ export function treeGeometries() {
   const ancH = g.build();
   g = new GB(42); g.cyl(0.55, 0.8, 4.6, 6, P.ancientTrunk, 0, 2.3, 0); g.ico(3.1, ac[0], 0, 7, 0, 1.2, 0.8, 1.2, 0.2, 1);
   out[3] = { high: markShared(bakeShade(ancH, 0, 9.8, 0.55, 1.14)), low: markShared(bakeShade(g.build(), 0, 9.8, 0.55, 1.14)) };
+  if (SKIN3) return treeGeometriesV3();
   return out;
 }
-export function rockGeometries() {
+
+// ---- «Версия 3»: деревья с нуля — кручёные стволы с контрфорсами, кроны-этажерки,
+// стройные шпали, двойные стволы берёз; тот же формат {high, low} и те же индексы ----
+function treeGeometriesV3() {
+  const P = PALETTE, out = {};
+  // Дуб-великан: ствол в 3 сегмента с изломом, 6 контрфорсов, 2 ветви, крона из 4 ярусов-«этажей»
+  const oakC = [0x53a838, 0x67b944, 0x469530, 0x74c14a, 0x5fb03e];
+  let g = new GB(1011);
+  g.cyl(0.30, 0.52, 1.6, 8, P.trunk, 0, 0.8, 0, 0, 0, 0, 0.05);
+  g.cyl(0.22, 0.34, 1.7, 8, P.trunk, 0.10, 2.3, 0, 0, 0, 0.10, 0.05);
+  g.cyl(0.13, 0.26, 1.6, 7, P.trunk, -0.06, 3.8, 0.05, 0, 0, -0.08, 0.05);
+  for (let i = 0; i < 6; i++) { const a = i / 6 * Math.PI * 2 + 0.3; g.cone(0.20, 1.05, 5, shade(P.trunk, 0.86), Math.cos(a) * 0.42, 0.28, Math.sin(a) * 0.42, Math.sin(a) * 1.15, 0, -Math.cos(a) * 1.15); }
+  g.cyl(0.08, 0.14, 1.5, 6, P.trunk, 0.55, 3.5, 0.15, 0.15, 0, -0.75);
+  g.cyl(0.08, 0.13, 1.3, 6, P.trunk, -0.5, 3.7, -0.15, -0.2, 0, 0.7);
+  crown(g, oakC, [
+    [2.1, 0, 4.15, 0, 1.25, 0.62, 1.25, 0.2],
+    [1.7, 1.15, 4.75, 0.45, 1.15, 0.6, 1.15, 0.18], [1.65, -1.1, 4.8, -0.4, 1.15, 0.6, 1.15, 0.18],
+    [1.45, 0.15, 5.45, 0.85, 1.1, 0.58, 1.1, 0.16], [1.4, -0.2, 5.5, -0.85, 1.1, 0.58, 1.1, 0.16],
+    [1.15, 1.5, 5.0, -0.55, 1.05, 0.6, 1.05, 0.15], [1.1, -1.55, 5.05, 0.5, 1.05, 0.6, 1.05, 0.15],
+    [0.95, 0.1, 6.25, 0, 1.1, 0.75, 1.1, 0.12],
+    [0.6, 0.3, 6.95, 0.25, 1, 0.8, 1, 0.1], [0.55, -0.25, 7.0, -0.3, 1, 0.8, 1, 0.1],
+  ]);
+  const oakH3 = g.build();
+  g = new GB(1012);
+  g.cyl(0.2, 0.32, 2.2, 6, P.trunk, 0, 1.1, 0);
+  g.ico(1.6, oakC[0], 0, 3.6, 0, 1.1, 0.85, 1.1, 0.12, 1);
+  out[0] = { high: markShared(bakeShade(oakH3, 0, 7.2, 0.55, 1.18)), low: markShared(bakeShade(g.build(), 0, 4.8, 0.6, 1.14)) };
+  // Сосна-шпиль: 9 узких ярусов, высота ~9 м — «мачта» леса
+  const pc3 = [0x2c7a48, 0x389354, 0x2a6e42, 0x409c58, 0x34854e];
+  g = new GB(1021);
+  g.cyl(0.16, 0.30, 2.6, 7, P.trunk, 0, 1.3, 0);
+  const pTiers = [[1.5, 1.5, 2.3], [1.32, 1.4, 3.0], [1.16, 1.35, 3.7], [1.0, 1.3, 4.4], [0.85, 1.25, 5.1], [0.7, 1.2, 5.8], [0.56, 1.15, 6.5], [0.42, 1.1, 7.2], [0.3, 1.0, 7.9]];
+  pTiers.forEach(([r, h, y], i) => { g.cone(r, h, 9, pc3[i % 5], 0, y, 0, 0, i * 0.5, 0, 0.14); g.cone(r * 0.8, h * 0.5, 9, shade(pc3[i % 5], 0.76), 0, y - h * 0.34, 0, 0, i * 0.5 + 0.25, 0, 0.06); });
+  g.cone(0.18, 0.8, 6, pc3[4], 0, 8.6, 0);
+  const pineH3 = g.build();
+  g = new GB(1022);
+  g.cyl(0.14, 0.22, 2.0, 5, P.trunk, 0, 1.0, 0);
+  g.cone(1.55, 6.6, 7, pc3[0], 0, 4.9, 0);
+  out[1] = { high: markShared(bakeShade(pineH3, 0.5, 8.8, 0.56, 1.16)), low: markShared(bakeShade(g.build(), 0.5, 6.4, 0.6, 1.12)) };
+  // Берёза-двойчатка: два белых ствола, воздушная приподнятая крона
+  const bc3 = [0xa5d44e, 0xbcd960, 0x8fc744, 0x9ccf4c];
+  g = new GB(1031);
+  g.cyl(0.11, 0.18, 3.4, 7, P.birchTrunk, 0, 1.7, 0);
+  g.cyl(0.08, 0.13, 2.6, 6, P.birchTrunk, 0.42, 2.6, 0.08, 0, 0, -0.14);
+  for (let i = 0; i < 12; i++) g.box(0.09, 0.04, 0.16, 0x34332f, 0.11 * (i % 2 ? 1 : -1), 0.4 + i * 0.27, 0.05 * (i % 3 - 1), 0, i * 1.7, 0);
+  g.cyl(0.05, 0.09, 1.2, 5, P.birchTrunk, 0.62, 4.1, 0.1, 0.2, 0, -0.5);
+  crown(g, bc3, [
+    [0.95, 0, 4.6, 0, 1.0, 0.8, 1.0, 0.2], [0.7, 0.55, 5.0, 0.3, 1, 0.85, 1, 0.15], [0.65, -0.5, 5.05, -0.3, 1, 0.85, 1, 0.15],
+    [0.55, 0.6, 5.5, -0.35, 1, 0.9, 1, 0.12], [0.5, -0.45, 5.55, 0.3, 1, 0.9, 1, 0.12],
+    [0.45, 0.15, 6.1, 0.1, 1, 0.95, 1, 0.1], [0.4, 0.55, 6.3, -0.2, 1, 0.95, 1, 0.1],
+  ]);
+  const birchH3 = g.build();
+  g = new GB(1032);
+  g.cyl(0.1, 0.15, 3.2, 5, P.birchTrunk, 0, 1.6, 0);
+  g.ico(1.0, bc3[0], 0, 4.0, 0, 0.9, 1.0, 0.9, 0.1, 1);
+  out[2] = { high: markShared(bakeShade(birchH3, 0.5, 6.2, 0.68, 1.14)), low: markShared(bakeShade(g.build(), 0.5, 5.0, 0.7, 1.1)) };
+  // Древний исполин v3: мощнейший ствол с 8 контрфорсами, 4 ветви, крона в 3 яруса, ~11 м
+  const ac3 = [0x3f8f38, 0x4aa040, 0x36803a, 0x55a848, 0x449242];
+  g = new GB(1041);
+  g.cyl(0.6, 1.1, 2.6, 9, P.ancientTrunk, 0, 1.3, 0, 0, 0, 0, 0.08);
+  g.cyl(0.44, 0.72, 2.6, 9, P.ancientTrunk, 0, 3.6, 0, 0, 0, 0, 0.06);
+  for (let i = 0; i < 8; i++) { const a = i / 8 * Math.PI * 2; g.cone(0.3, 1.6, 5, shade(P.ancientTrunk, 0.88), Math.cos(a) * 1.0, 0.5, Math.sin(a) * 1.0, Math.sin(a) * 1.1, 0, -Math.cos(a) * 1.1); }
+  g.cyl(0.16, 0.3, 2.8, 6, P.ancientTrunk, 1.3, 5.0, 0, 0.1, 0, -0.9);
+  g.cyl(0.16, 0.3, 2.6, 6, P.ancientTrunk, -1.25, 5.1, 0.2, -0.12, 0, 0.85);
+  g.cyl(0.14, 0.26, 2.4, 6, P.ancientTrunk, 0.15, 5.2, -1.2, -0.85, 0, 0.05);
+  g.cyl(0.14, 0.26, 2.3, 6, P.ancientTrunk, -0.1, 5.0, 1.25, 0.8, 0, 0.05);
+  crown(g, ac3, [
+    [3.0, 0, 7.4, 0, 1.2, 0.62, 1.2, 0.26],
+    [2.3, 1.7, 6.6, 0.5, 1.1, 0.66, 1.1, 0.22], [2.25, -1.7, 6.7, -0.55, 1.1, 0.66, 1.1, 0.22],
+    [2.0, 2.3, 7.6, -0.5, 1.1, 0.62, 1.1, 0.2], [1.95, -2.35, 7.7, 0.45, 1.1, 0.62, 1.1, 0.2],
+    [1.7, 0.2, 8.6, 0.7, 1.05, 0.6, 1.05, 0.18], [1.65, -0.25, 8.7, -0.75, 1.05, 0.6, 1.05, 0.18],
+    [1.3, 1.4, 9.5, 0.3, 1.0, 0.7, 1.0, 0.15], [1.25, -1.45, 9.6, -0.35, 1.0, 0.7, 1.0, 0.15],
+    [0.9, 0.1, 10.4, 0, 1.05, 0.85, 1.05, 0.12],
+  ]);
+  const ancH3 = g.build();
+  g = new GB(1042);
+  g.cyl(0.5, 0.75, 4.4, 6, P.ancientTrunk, 0, 2.2, 0);
+  g.ico(2.9, ac3[0], 0, 6.8, 0, 1.15, 0.75, 1.15, 0.18, 1);
+  out[3] = { high: markShared(bakeShade(ancH3, 0, 10.6, 0.5, 1.16)), low: markShared(bakeShade(g.build(), 0, 9.2, 0.55, 1.12)) };
+  return out;
+}
+function rockGeometriesBase() {
   const P = PALETTE, out = {};
   const pebbles = (g, n, col, R = 1.5) => { for (let i = 0; i < n; i++) { const a = i * 2.4 + 0.5, rr = R * (0.85 + (i % 3) * 0.15); g.dodec(0.16 + (i % 3) * 0.06, col, Math.cos(a) * rr, 0.06, Math.sin(a) * rr, 1, 0.6, 1, 0.05, i); } };
   // валун: крупная глыба из нескольких сколов + галька
@@ -351,6 +435,60 @@ export function rockGeometries() {
   return out;
 }
 
+// ---- «Версия 3»: скалы и рудные узлы с нуля; индексы и {high, low} сохранены ----
+function rockGeometriesV3() {
+  const base = rockGeometriesBase(), P = PALETTE;
+  // валун-кластер: 5 гранёных глыб + пласт породы
+  let g = new GB(2051);
+  g.ico(1.35, P.rock[0], 0, 0.75, 0, 1.3, 0.9, 1.15, 0.35, 1);
+  g.dodec(0.95, P.rock[1], 1.05, 0.5, 0.6, 1.05, 0.85, 1, 0.2, 0.6);
+  g.dodec(0.8, P.rock[2], -0.95, 0.45, -0.5, 1.1, 0.9, 1.05, 0.18, 1.2);
+  g.dodec(0.62, shade(P.rock[0], 0.9), -0.35, 0.32, 1.1, 1, 0.8, 1, 0.12, 0.3);
+  g.dodec(0.5, shade(P.rock[1], 0.94), 0.55, 0.28, -1.05, 1, 0.85, 1, 0.1, 0.9);
+  g.box(2.6, 0.14, 0.5, shade(P.rock[2], 0.97), 0.3, 1.15, 0.35, 0, 0.5, 0.18);
+  base[4] = { high: markShared(bakeMoss(g.build(), 0x6f9d40, 0.5)), low: base[4].low };
+  // железо: тёмный кряж с ржавыми пластинами
+  g = new GB(2053);
+  g.ico(1.3, P.rockDark, 0, 0.72, 0, 1.2, 0.92, 1.05, 0.32, 1);
+  g.dodec(0.85, shade(P.rockDark, 0.9), -0.9, 0.4, 0.45, 1, 0.85, 1, 0.16, 0.5);
+  g.dodec(0.7, P.rock[1], 0.85, 0.32, -0.6, 1, 0.85, 1, 0.14, 0.8);
+  for (let i = 0; i < 11; i++) { const a = i / 11 * Math.PI * 2; g.box(0.3 + (i % 3) * 0.08, 0.24 + (i % 2) * 0.1, 0.26, i % 2 ? P.ironVein : 0xe0915a, Math.cos(a) * 1.05, 0.5 + (i % 3) * 0.3, Math.sin(a) * 0.92, a, i * 0.7, 0.5); }
+  g.box(0.9, 0.16, 0.5, shade(P.rockDark, 1.12), -0.15, 1.5, 0.15, 0.2, 0.4, 0.1);
+  base[5] = { high: markShared(bakeMoss(g.build(), 0x6f9440, 0.28)), low: base[5].low };
+  // золото: светлая скала-«крепость» с самородками и тремя жилами
+  g = new GB(2055);
+  g.ico(1.25, P.rock[2], 0, 0.68, 0, 1.2, 0.9, 1.1, 0.3, 1);
+  g.dodec(0.75, P.rock[0], 0.9, 0.4, -0.35, 1, 0.85, 1, 0.16, 0.4);
+  g.dodec(0.6, shade(P.rock[2], 0.92), -0.8, 0.35, 0.55, 1, 0.8, 1, 0.14, 1.1);
+  for (let i = 0; i < 12; i++) { const a = i / 12 * Math.PI * 2 + 0.3; g.dodec(0.17 + (i % 3) * 0.07, i % 3 ? P.goldVein : 0xffe08a, Math.cos(a) * 0.95, 0.45 + (i % 4) * 0.24, Math.sin(a) * 0.85, 1.2, 0.8, 1, 0.04, a); }
+  g.box(1.9, 0.09, 0.15, 0xe9b93a, 0.1, 0.9, 0.7, 0, 0.3, 0.35);
+  g.box(1.6, 0.09, 0.15, 0xd8a52e, -0.55, 0.62, -0.62, 0, -0.8, 0.3);
+  base[6] = { high: markShared(bakeMoss(g.build(), 0x6f9440, 0.28)), low: base[6].low };
+  // изумруд: тёмная порода + большая друза из 7 кристаллов
+  g = new GB(2057);
+  g.ico(1.25, P.rockDark, 0, 0.6, 0, 1.2, 0.85, 1.1, 0.3, 1);
+  g.dodec(0.7, P.rock[1], 0.9, 0.35, -0.4, 1, 0.85, 1, 0.16, 0.6);
+  crystal(g, P.emeraldVein, 0x9dffc8, 0, 1.7, 0, 1.6, 0.28, 0.06, -0.08);
+  for (let i = 0; i < 6; i++) { const a = i / 6 * Math.PI * 2 + 0.2, t = 0.55 + (i % 3) * 0.12; crystal(g, i % 2 ? P.emeraldVein : 0x22b868, 0x8dffbe, Math.cos(a) * 0.8, 1.0 + (i % 3) * 0.14, Math.sin(a) * 0.7, 0.65 + (i % 3) * 0.3, 0.15 + (i % 2) * 0.05, Math.sin(a) * t, -Math.cos(a) * t); }
+  base[10] = { high: markShared(bakeMoss(g.build(), 0x6f9440, 0.2)), low: base[10].low };
+  // алмаз: бледная порода + 7 голубых кристаллов с белыми остриями
+  g = new GB(2059);
+  g.ico(1.2, 0x6d6c68, 0, 0.58, 0, 1.2, 0.85, 1.1, 0.3, 1);
+  crystal(g, P.diamondVein, 0xf2fdff, 0.05, 1.85, 0, 1.7, 0.32, -0.06, 0.1);
+  for (let i = 0; i < 6; i++) { const a = i / 6 * Math.PI * 2, t = 0.5 + (i % 2) * 0.2; crystal(g, i % 2 ? P.diamondVein : 0xbff4fb, 0xffffff, Math.cos(a) * 0.78, 1.0 + (i % 3) * 0.14, Math.sin(a) * 0.68, 0.8 + (i % 3) * 0.3, 0.18 + (i % 2) * 0.05, Math.sin(a) * t, -Math.cos(a) * t); }
+  base[11] = { high: markShared(bakeMoss(g.build(), 0x6f9440, 0.12)), low: base[11].low };
+  // обсидиан: чёрный монолит-«клык» + фиолетовые светящиеся кристаллы
+  g = new GB(2061);
+  g.ico(1.2, 0x1a1224, 0, 0.6, 0, 1.25, 0.9, 1.1, 0.26, 1);
+  g.dodec(0.85, 0x28173d, 0.6, 0.5, 0.4, 1.05, 0.75, 1, 0.12, 0.5);
+  g.box(0.85, 2.6, 0.85, 0x201532, -0.3, 1.6, -0.1, 0.12, 0.5, 0.2);
+  crystal(g, P.obsidianVein, 0xc7a0ff, 0.35, 3.0, 0.1, 1.2, 0.24, 0.14, -0.1);
+  for (let i = 0; i < 6; i++) { const a = i / 6 * Math.PI * 2 + 0.3, t = 0.52 + (i % 2) * 0.18; crystal(g, i % 2 ? P.obsidianVein : 0x3b1f5e, 0xd9b8ff, Math.cos(a) * 0.8, 1.0 + (i % 3) * 0.14, Math.sin(a) * 0.7, 0.75 + (i % 3) * 0.26, 0.16 + (i % 2) * 0.05, Math.sin(a) * t, -Math.cos(a) * t); }
+  base[12] = { high: markShared(g.build()), low: base[12].low };
+  return base;
+}
+export function rockGeometries() { return SKIN3 ? rockGeometriesV3() : rockGeometriesBase(); }
+
 // ---------------------------------------------------------------- шахта
 export function createMineModel(m, oreType, world) {
   const P = PALETTE;
@@ -394,16 +532,42 @@ export function createMineModel(m, oreType, world) {
   g.box(1.0, 0.55, 1.3, 0x5c636b, 0, FY + 0.6, 2.4);
   g.box(0.9, 0.12, 1.2, oreCol, 0, FY + 0.9, 2.4);
   for (const sx of [-0.45, 0.45]) for (const sz of [1.95, 2.85]) g.cyl(0.16, 0.16, 0.08, 8, 0x3d3a35, sx, FY + 0.27, sz, 0, 0, Math.PI / 2);
-  // портал
-  g.box(0.5, H + 1.0, 0.5, 0x7a5430, -HW - 0.1, (H + 1.0) / 2, 0.1);
-  g.box(0.5, H + 1.0, 0.5, 0x7a5430, HW + 0.1, (H + 1.0) / 2, 0.1);
-  g.box(HW * 2 + 1.6, 0.55, 0.6, 0x6b4a2a, 0, H + 0.6, 0.1);
-  g.box(1.6, 0.6, 0.12, 0xc9a66b, 0, H + 1.25, -0.1);
-  g.oct(0.2, oreCol, 0, H + 1.25, -0.2, 0, 0, 0, 1, 1, 0.4);
+  if (!SKIN3) {
+    // портал (классика)
+    g.box(0.5, H + 1.0, 0.5, 0x7a5430, -HW - 0.1, (H + 1.0) / 2, 0.1);
+    g.box(0.5, H + 1.0, 0.5, 0x7a5430, HW + 0.1, (H + 1.0) / 2, 0.1);
+    g.box(HW * 2 + 1.6, 0.55, 0.6, 0x6b4a2a, 0, H + 0.6, 0.1);
+    g.box(1.6, 0.6, 0.12, 0xc9a66b, 0, H + 1.25, -0.1);
+    g.oct(0.2, oreCol, 0, H + 1.25, -0.2, 0, 0, 0, 1, 1, 0.4);
+  } else {
+    // «Версия 3»: арочный оголовок с двускатной крышей, вывеской руды и фонарями
+    g.cyl(0.26, 0.36, H + 1.7, 7, 0x6e4a2c, -HW - 0.15, (H + 1.7) / 2, 0.1);
+    g.cyl(0.26, 0.36, H + 1.7, 7, 0x6e4a2c, HW + 0.15, (H + 1.7) / 2, 0.1);
+    g.box(HW * 2 + 2.0, 0.3, 0.34, 0x7a5430, 0, H + 1.4, 0.1);
+    g.box(HW * 2 + 2.1, 0.14, 1.9, 0x8a6136, 0, H + 1.72, 0.45);
+    g.box(HW * 2 + 2.1, 0.14, 1.9, 0x5e3f26, 0, H + 1.98, 0.35, 0.62, 0, 0);
+    g.box(1.9, 0.5, 0.12, 0xc9a66b, 0, H + 1.55, -0.3);
+    g.oct(0.24, oreCol, 0, H + 1.55, -0.42, 0, 0, 0, 1, 1, 0.4);
+    g.oct(0.14, oreCol2, 0.24, H + 1.68, -0.38, 0, 0.5, 0, 1, 1, 0.3);
+    for (const sx of [-HW - 0.55, HW + 0.55]) {
+      g.box(0.22, 0.5, 0.22, 0x4d443c, sx, 0.65, 0.3);
+      g.box(0.3, 0.24, 0.3, 0xffe9b0, sx, 1.0, 0.3);
+    }
+  }
   // камни-«ступени» по бокам портала (стоят на земле, не перекрывают проход)
   for (const sd of [-1, 1]) {
     g.dodec(1.05 + r() * 0.25, pick(P.rock, r), sd * (HW + 1.45), 0.35, -0.55, 1.1, 0.8, 1.0, 0.12, r() * 3);
     g.dodec(0.6 + r() * 0.2, pick(P.rock, r), sd * (HW + 2.6), 0.2, -1.4, 1, 0.75, 1, 0.1, r() * 3);
+  }
+  if (SKIN3) {
+    // «Версия 3»: террикончики отвалов и друза руды, подсвечивающая вход
+    g.dodec(1.5 + r() * 0.3, shade(P.rock[1], 0.9), -(HW + 3.6), 0.42, 1.8 + r(), 1.25, 0.75, 1.1, 0.12, r() * 3);
+    g.dodec(1.1 + r() * 0.25, shade(P.rock[0], 0.92), HW + 3.8, 0.34, 2.2 + r(), 1.15, 0.7, 1.05, 0.1, r() * 3);
+    g.dodec(0.8, shade(P.rock[2], 0.95), -(HW + 2.7), 0.26, -2.0, 1.1, 0.65, 1, 0.08, r() * 3);
+    for (let i = 0; i < 5; i++) {
+      const a = i / 5 * Math.PI * 2 + r();
+      crystal(g, oreCol, oreCol2, Math.cos(a) * (HW + 0.9), 0.5 + (i % 3) * 0.25, 1.35 + Math.sin(a) * 0.5, 0.5 + (i % 2) * 0.3, 0.12 + (i % 2) * 0.04, Math.sin(a) * 0.4, -Math.cos(a) * 0.4);
+    }
   }
   if (m.custom) {
     // основание для неровного рельефа и пандус
@@ -1005,6 +1169,24 @@ function flagPole(g, color, x, y, z, h = 2.4) {
   g.box(0.04, 0.6, 0.9, color, x, y + h - 0.35, z + 0.47);
 }
 export function heartStoneGeometry() {
+  if (SKIN3) {
+    // «Версия 3»: гранёный кристалл — восьмиугольный пояс, второе кольцо выше, остриё выше
+    const pts = [];
+    const top = new THREE.Vector3(0, 2.75, 0), bot = new THREE.Vector3(0, -1.7, 0);
+    const ring = [], ring2 = [];
+    for (let i = 0; i < 8; i++) { const a = i / 8 * Math.PI * 2; ring.push(new THREE.Vector3(Math.cos(a) * 1.05, 0, Math.sin(a) * 1.05)); ring2.push(new THREE.Vector3(Math.cos(a + 0.4) * 0.72, 1.25, Math.sin(a + 0.4) * 0.72)); }
+    const tri = (a, b, c) => pts.push(a.x, a.y, a.z, b.x, b.y, b.z, c.x, c.y, c.z);
+    for (let i = 0; i < 8; i++) {
+      const a = ring[i], b = ring[(i + 1) % 8], c = ring2[i], d = ring2[(i + 1) % 8];
+      tri(a, c, b); tri(b, c, d);
+      tri(c, top, d);
+      tri(bot, a, b);
+    }
+    const g3 = new THREE.BufferGeometry();
+    g3.setAttribute('position', new THREE.Float32BufferAttribute(pts, 3));
+    g3.computeVertexNormals();
+    return g3;
+  }
   const pts = [];
   const top = new THREE.Vector3(0, 2.3, 0), bot = new THREE.Vector3(0, -1.5, 0);
   const ring = [], ring2 = [];
