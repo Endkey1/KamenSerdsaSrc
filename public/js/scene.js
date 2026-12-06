@@ -33,6 +33,16 @@ if (SKIN3) Object.assign(PALETTE, {
   sand: 0xecd9a4, rock: [0x8f9188, 0x7f817b, 0x9c9e96],
   water: 0x3fd4c4, waterDeep: 0x0a5c8c,
 });
+// ---- «Версия 4»: естественно-реалистичная палитра — спокойная зелень, тёплая земля ----
+export const SKIN4 = (() => { try { return localStorage.getItem('uiSkin') === 'v4'; } catch (e) { return false; } })();
+if (SKIN4) Object.assign(PALETTE, {
+  skyTop: 0x4682c4, skyHorizon: 0xdcd0be, fog: 0xd6cfc2,
+  hemiSky: 0xc9dcf5, hemiGround: 0x5e7a44,
+  grass: [0x74b848, 0x67ad3e, 0x81c152, 0x6db344],
+  grassDark: [0x478531, 0x52923a, 0x3f7d2c],
+  sand: 0xd9c491, dirt: 0x8f7448, rock: [0x8a8a82, 0x7c7c76, 0x979588],
+  water: 0x2f9e9e, waterDeep: 0x0c4f7e,
+});
 import { HM_STEP, HM_N, HM_V, smooth } from '../shared/terrain.js';
 import { DEVICE, TIERS, TIER_ORDER, autoTier } from './device.js';
 import { treeGeometries, rockGeometries, createMineModel, createBridgeModel, cloudGeometry, vcMat, rockMat, GB, treeMat, treeDepthMat, bushMat, bushDepthMat, windUniforms, heartMat, conformRing, disposeObject3D } from './models.js';
@@ -437,7 +447,7 @@ export class GameScene {
     renderer.shadowMap.type = this.T.soft ? THREE.PCFSoftShadowMap : THREE.PCFShadowMap;
     renderer.shadowMap.autoUpdate = false;   // обновляем вручную (на слабых — через кадр)
     renderer.toneMapping = THREE.ACESFilmicToneMapping;
-    renderer.toneMappingExposure = SKIN3 ? 1.1 : SKIN2 ? 1.06 : 1.0;   // v3 — ярче; v2 — чуть ярче и теплее
+    renderer.toneMappingExposure = SKIN4 ? 1.03 : SKIN3 ? 1.1 : SKIN2 ? 1.06 : 1.0;   // v4 — контраст; v3 — ярче
     renderer.localClippingEnabled = true;
     const scene = this.scene = new THREE.Scene();
     scene.fog = new THREE.Fog(PALETTE.fog, 480, 4800);
@@ -534,7 +544,7 @@ export class GameScene {
       side: THREE.BackSide, depthWrite: false, fog: false,
       uniforms: {
         top: { value: new THREE.Color(PALETTE.skyTop) }, hor: { value: new THREE.Color(PALETTE.skyHorizon) },
-        fogC: { value: new THREE.Color(PALETTE.fog) }, sunC: { value: new THREE.Color(SKIN3 ? 0xffe2b4 : 0xffd9a0) },
+        fogC: { value: new THREE.Color(PALETTE.fog) }, sunC: { value: new THREE.Color(SKIN4 ? 0xffdfae : SKIN3 ? 0xffe2b4 : 0xffd9a0) },
         sunDir: { value: new THREE.Vector3(-0.45, 0.62, 0.38).normalize() }, uTime: lookUniforms.uTime, uNight: { value: 0 }
       },
       vertexShader: 'varying vec3 vP; void main(){ vP = position; vec4 p = modelViewMatrix * vec4(position,1.0); gl_Position = projectionMatrix * p; gl_Position.z = gl_Position.w; }',
@@ -581,11 +591,11 @@ export class GameScene {
   }
   buildLights() {
     // небесная заливка (холодная сверху, тёплый отражённый свет снизу) + тёплое солнце
-    const hemi = this.hemi = new THREE.HemisphereLight(SKIN3 ? 0xd2e2ff : SKIN2 ? 0xd8e6ff : 0xc8e2ff, SKIN3 ? 0x6a8f45 : SKIN2 ? 0x7a9a52 : 0x86784f, SKIN3 ? 1.18 : SKIN2 ? 1.12 : 1.0);
+    const hemi = this.hemi = new THREE.HemisphereLight(SKIN4 ? 0xc9dcf5 : SKIN3 ? 0xd2e2ff : SKIN2 ? 0xd8e6ff : 0xc8e2ff, SKIN4 ? 0x5e7a44 : SKIN3 ? 0x6a8f45 : SKIN2 ? 0x7a9a52 : 0x86784f, SKIN4 ? 1.05 : SKIN3 ? 1.18 : SKIN2 ? 1.12 : 1.0);
     this.scene.add(hemi);
-    const amb = new THREE.AmbientLight(SKIN3 ? 0xcfe0ff : SKIN2 ? 0xcfd8ff : 0xbfd4ff, SKIN3 ? 0.18 : SKIN2 ? 0.16 : 0.12);
+    const amb = new THREE.AmbientLight(SKIN4 ? 0xc9d4ea : SKIN3 ? 0xcfe0ff : SKIN2 ? 0xcfd8ff : 0xbfd4ff, SKIN4 ? 0.14 : SKIN3 ? 0.18 : SKIN2 ? 0.16 : 0.12);
     this.scene.add(amb);
-    const sun = this.sun = new THREE.DirectionalLight(SKIN3 ? 0xfff6e2 : SKIN2 ? 0xfff3da : 0xffe2b4, SKIN3 ? 3.2 : SKIN2 ? 3.1 : 2.95);
+    const sun = this.sun = new THREE.DirectionalLight(SKIN4 ? 0xfff1dd : SKIN3 ? 0xfff6e2 : SKIN2 ? 0xfff3da : 0xffe2b4, SKIN4 ? 3.0 : SKIN3 ? 3.2 : SKIN2 ? 3.1 : 2.95);
     this.sunDir = new THREE.Vector3(-0.45, 0.62, 0.38).normalize();
     sun.castShadow = true;
     const sz = this.T.shadow;
@@ -686,8 +696,8 @@ export class GameScene {
     const geo = new THREE.PlaneGeometry(WORLD_SIZE * 5, WORLD_SIZE * 5, 160, 160).rotateX(-Math.PI / 2);
     const uniforms = THREE.UniformsUtils.merge([THREE.UniformsLib.fog, {
       uTime: { value: 0 }, tH: { value: null },
-      cShallow: { value: new THREE.Color(SKIN3 ? 0x53e8d6 : SKIN2 ? 0x49e0d2 : 0x4fd6d2) }, cDeep: { value: new THREE.Color(SKIN3 ? 0x0a5488 : SKIN2 ? 0x0d5a94 : 0x13608f) },
-      cSky: { value: new THREE.Color(SKIN3 ? 0xdaf2f0 : SKIN2 ? 0xd2ecf2 : 0xbfe0f2) }, cSun: { value: new THREE.Color(SKIN3 ? 0xfff8e8 : SKIN2 ? 0xfff4dc : 0xfff1d6) }, cFoam: { value: new THREE.Color(SKIN3 ? 0xfaffff : SKIN2 ? 0xf8feff : 0xf4fbff) },
+      cShallow: { value: new THREE.Color(SKIN4 ? 0x39b8b0 : SKIN3 ? 0x53e8d6 : SKIN2 ? 0x49e0d2 : 0x4fd6d2) }, cDeep: { value: new THREE.Color(SKIN4 ? 0x0c4f7e : SKIN3 ? 0x0a5488 : SKIN2 ? 0x0d5a94 : 0x13608f) },
+      cSky: { value: new THREE.Color(SKIN4 ? 0xd8e6e0 : SKIN3 ? 0xdaf2f0 : SKIN2 ? 0xd2ecf2 : 0xbfe0f2) }, cSun: { value: new THREE.Color(SKIN4 ? 0xfff2d8 : SKIN3 ? 0xfff8e8 : SKIN2 ? 0xfff4dc : 0xfff1d6) }, cFoam: { value: new THREE.Color(SKIN4 ? 0xf6fbfa : SKIN3 ? 0xfaffff : SKIN2 ? 0xf8feff : 0xf4fbff) },
       sunDir: { value: new THREE.Vector3(-0.45, 0.62, 0.38).normalize() }, uN: { value: N }, uStep: { value: HM_STEP }
     }]);
     uniforms.tH.value = tH;
@@ -698,7 +708,7 @@ export class GameScene {
         #include <fog_pars_vertex>
         void main(){
           vec4 wp = modelMatrix * vec4(position, 1.0);
-          wp.y += sin(wp.x * 0.05 + uTime * 0.9) * 0.16 + cos(wp.z * 0.06 + uTime * 0.7) * 0.14;
+          wp.y += sin(wp.x * 0.05 + uTime * 0.9) * ((SKIN3 || SKIN4) ? 0.19 : 0.16) + cos(wp.z * 0.06 + uTime * 0.7) * ((SKIN3 || SKIN4) ? 0.16 : 0.14);
           vW = wp.xyz;
           vec4 mvPosition = viewMatrix * wp;
           gl_Position = projectionMatrix * mvPosition;
@@ -715,7 +725,7 @@ export class GameScene {
           float depth = max(vW.y - terrainH(p), 0.0);
           vec2 g = vec2(cos(p.x * 0.21 + t * 1.3) * 0.5 + cos((p.x + p.y) * 0.13 - t * 1.1) * 0.4 + cos(p.x * 0.57 - p.y * 0.31 + t * 2.1) * 0.2,
                         cos(p.y * 0.19 - t * 1.2) * 0.5 + cos((p.x + p.y) * 0.13 - t * 1.1) * 0.4 + sin(p.y * 0.53 + p.x * 0.27 - t * 1.9) * 0.2);
-          vec3 n = normalize(vec3(-g.x * 0.07, 1.0, -g.y * 0.07));
+          vec3 n = normalize(vec3(-g.x * ((SKIN3 || SKIN4) ? 0.095 : 0.07), 1.0, -g.y * ((SKIN3 || SKIN4) ? 0.095 : 0.07)));
           vec3 v = normalize(cameraPosition - vW);
           float fres = 0.03 + 0.97 * pow(1.0 - max(dot(n, v), 0.0), 5.0);
           float dF = 1.0 - exp(-depth * 0.32);
@@ -1333,7 +1343,7 @@ export class GameScene {
     L(wu.cSun.value, A.wSun, N.wSun, n);
     this.renderer.toneMappingExposure = A.exp + (N.exp - A.exp) * n;
     heartMat.emissiveIntensity = A.heart + (N.heart - A.heart) * n;
-    if (this.bloom) { this.bloom.strength = A.bloom + (N.bloom - A.bloom) * n; if (SKIN3) this.bloom.strength *= 1.28; }
+    if (this.bloom) { this.bloom.strength = A.bloom + (N.bloom - A.bloom) * n; if (SKIN4) this.bloom.strength *= 1.15; else if (SKIN3) this.bloom.strength *= 1.28; }
     this.dayState = di;
   }
   rayInfo(ndcX, ndcY) { this.raycaster.setFromCamera({ x: ndcX, y: ndcY }, this.camera); return this.raycaster.ray; }

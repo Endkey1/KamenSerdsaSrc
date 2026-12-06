@@ -7,6 +7,8 @@
 import * as THREE from 'three';
 import { SEASON_GLSL, seasonUniforms } from './seasons.js';
 
+// «Версия 4» (uiSkin=v4): вечные снежные шапки, мокрые низины — материал ландшафта знает о стиле
+const SKIN4 = (() => { try { return localStorage.getItem('uiSkin') === 'v4'; } catch (e) { return false; } })();
 export const LOOK = {
   detail: 0.09,          // сила микровариаций цвета
   rim: 0.22,             // контровой свет
@@ -57,10 +59,11 @@ export function terrainMaterial() {
   const m = new THREE.MeshLambertMaterial({ vertexColors: true });
   m.onBeforeCompile = (sh) => {
     sh.uniforms.uTime = lookUniforms.uTime;
+    sh.uniforms.uV4 = { value: SKIN4 ? 1.0 : 0.0 };
     sh.uniforms.uSeasonTex = seasonUniforms.uSeasonTex; sh.uniforms.uSeasonWS = seasonUniforms.uSeasonWS;
     sh.vertexShader = 'varying vec3 vTW; varying vec3 vTN;\n' + sh.vertexShader.replace('#include <project_vertex>', `#include <project_vertex>
       vTW = (modelMatrix * vec4(transformed, 1.0)).xyz; vTN = normal;`);
-    sh.fragmentShader = 'varying vec3 vTW; varying vec3 vTN; uniform float uTime;\n' + NOISE_GLSL + SEASON_GLSL + `
+    sh.fragmentShader = 'varying vec3 vTW; varying vec3 vTN; uniform float uTime; uniform float uV4;\n' + NOISE_GLSL + SEASON_GLSL + `
       float lkCaustic(vec2 p, float t){
         vec2 q = p * 0.42;
         float a = sin(q.x * 1.7 + t * 0.9 + sin(q.y * 1.3 + t * 0.6) * 1.6);
@@ -115,6 +118,12 @@ export function terrainMaterial() {
         if (vTW.y < -0.05) {
           float lkD = -vTW.y;
           lkC += vec3(0.55, 0.85, 0.95) * lkCaustic(vTW.xz, uTime) * 0.32 * smoothstep(0.05, 0.6, lkD) * exp(-lkD * 0.22);
+        }
+        if (uV4 > 0.5) {
+          // «Версия 4»: вечные снежные шапки на высоких горах (не зависят от сезона) + тёмные влажные низины у воды
+          float lkCap4 = smoothstep(26.0, 36.0, vTW.y + lkN2 * 7.0) * (1.0 - smoothstep(0.5, 0.78, lkSlope));
+          lkC = mix(lkC, vec3(0.93, 0.95, 0.98) * (0.88 + lkN3 * 0.14), lkCap4);
+          lkC *= 1.0 - 0.16 * smoothstep(0.05, 0.4, vTW.y) * smoothstep(0.55, 0.82, lkN3) * (1.0 - lkRock);
         }
         diffuseColor.rgb = lkC;`)
       .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>

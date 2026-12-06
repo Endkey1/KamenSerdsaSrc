@@ -185,7 +185,8 @@ export const ICONS_SVG = Object.assign({}, ICONS);
 
 // ---- «Версия 3»: новые иконки — тонкая линия, единый минимальный стиль ----
 const SKIN3 = (() => { try { return localStorage.getItem('uiSkin') === 'v3'; } catch (e) { return false; } })();
-if (SKIN3) Object.assign(ICONS, {
+const SKIN4 = (() => { try { return localStorage.getItem('uiSkin') === 'v4'; } catch (e) { return false; } })();
+if (SKIN3 || SKIN4) Object.assign(ICONS, {
   squad: S('<circle cx="8.4" cy="7.2" r="2.7" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M3.2 19.4c0-3.4 2.3-5.6 5.2-5.6s5.2 2.2 5.2 5.6" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/><circle cx="16.6" cy="8.6" r="2.1" fill="none" stroke="currentColor" stroke-width="1.6" opacity=".75"/><path d="M14.8 13.9c2.8-.4 6 .9 6 4.4" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" opacity=".75"/>'),
   heart: S('<path d="M12 2.6 18 9l-6 12.4L6 9z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/><path d="M6 9h12M12 2.6 9.4 9 12 21.4M12 2.6l2.6 6.4L12 21.4" fill="none" stroke="currentColor" stroke-width="1.1" opacity=".6" stroke-linejoin="round"/>'),
   build: S('<rect x="4" y="9" width="16" height="11" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M4 14.5h16M9.3 9v5.5M14.6 9v5.5M6.6 14.5V20M12 14.5V20M17.3 14.5V20" stroke="currentColor" stroke-width="1.2" opacity=".65"/><path d="M12 9V6.2h4.2" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/>'),

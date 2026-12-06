@@ -811,6 +811,235 @@ export const PATCHES = [
       "    for (const b of $('ptabs').children) {\n      if (!b.dataset.tab) continue;\n      b.onclick = () => this.setTab(b.dataset.tab);\n    }\n    // «Версия 3»: вертикальный док слева — короткие подписи (длинные не влезают в колонку)\n    if (function () { try { return localStorage.getItem('uiSkin') === 'v3'; } catch (e) { return false; } }()) {\n      const short = { squad: 'Отряд', base: 'База', build: 'Стройка', craft: 'Крафт', res: 'Валюта' };\n      for (const b of $('ptabs').children) {\n        if (!b.dataset.tab) continue;\n        const n = b.childNodes[b.childNodes.length - 1];\n        if (n && n.nodeType === 3 && short[b.dataset.tab]) n.textContent = short[b.dataset.tab];\n      }\n    }",
     ]],
   },
+  // ==================== «Версия 4»: реализм — снежные шапки, течение, слоёная одежда, премиум-CSS (uiSkin=v4) ====================
+  {
+    file: 'public/js/look.js',
+    desc: 'v4: константа стиля + uniform uV4 в материале ландшафта',
+    pairs: [
+      [
+        "export const LOOK = {",
+        "// «Версия 4» (uiSkin=v4): вечные снежные шапки, мокрые низины — материал ландшафта знает о стиле\nconst SKIN4 = (() => { try { return localStorage.getItem('uiSkin') === 'v4'; } catch (e) { return false; } })();\nexport const LOOK = {",
+      ],
+      [
+        "    sh.uniforms.uTime = lookUniforms.uTime;",
+        "    sh.uniforms.uTime = lookUniforms.uTime;\n    sh.uniforms.uV4 = { value: SKIN4 ? 1.0 : 0.0 };",
+      ],
+      [
+        "    sh.fragmentShader = 'varying vec3 vTW; varying vec3 vTN; uniform float uTime;\\n' + NOISE_GLSL + SEASON_GLSL + `",
+        "    sh.fragmentShader = 'varying vec3 vTW; varying vec3 vTN; uniform float uTime; uniform float uV4;\\n' + NOISE_GLSL + SEASON_GLSL + `",
+      ],
+      [
+        "        diffuseColor.rgb = lkC;",
+        "        if (uV4 > 0.5) {\n          // «Версия 4»: вечные снежные шапки на высоких горах (не зависят от сезона) + тёмные влажные низины у воды\n          float lkCap4 = smoothstep(26.0, 36.0, vTW.y + lkN2 * 7.0) * (1.0 - smoothstep(0.5, 0.78, lkSlope));\n          lkC = mix(lkC, vec3(0.93, 0.95, 0.98) * (0.88 + lkN3 * 0.14), lkCap4);\n          lkC *= 1.0 - 0.16 * smoothstep(0.05, 0.4, vTW.y) * smoothstep(0.55, 0.82, lkN3) * (1.0 - lkRock);\n        }\n        diffuseColor.rgb = lkC;",
+      ],
+    ],
+  },
+  {
+    file: 'public/js/models.js',
+    desc: 'v4: константа стиля моделей + деревья/скалы/шахта/Сердце от v3',
+    pairs: [
+      [
+        "// «Версия 3»: модели с нуля (деревья, скалы, шахты, Сердце) — uiSkin=v3; оригинал не тронут.\nconst SKIN3 = (() => { try { return localStorage.getItem('uiSkin') === 'v3'; } catch (e) { return false; } })();",
+        "// «Версия 3»: модели с нуля (деревья, скалы, шахты, Сердце) — uiSkin=v3; оригинал не тронут.\nconst SKIN3 = (() => { try { return localStorage.getItem('uiSkin') === 'v3'; } catch (e) { return false; } })();\n// «Версия 4» (uiSkin=v4): реализм — наследует модели v3, добавляет одежду юнитов и глубже отделку.\nconst SKIN4 = (() => { try { return localStorage.getItem('uiSkin') === 'v4'; } catch (e) { return false; } })();",
+      ],
+      [
+        "  if (SKIN3) return treeGeometriesV3();",
+        "  if (SKIN3 || SKIN4) return treeGeometriesV3();",
+      ],
+      [
+        "export function rockGeometries() { return SKIN3 ? rockGeometriesV3() : rockGeometriesBase(); }",
+        "export function rockGeometries() { return (SKIN3 || SKIN4) ? rockGeometriesV3() : rockGeometriesBase(); }",
+      ],
+      [
+        "  if (!SKIN3) {\n    // портал (классика)",
+        "  if (!(SKIN3 || SKIN4)) {\n    // портал (классика)",
+      ],
+      [
+        "  if (SKIN3) {\n    // «Версия 3»: террикончики отвалов и друза руды, подсвечивающая вход",
+        "  if (SKIN3 || SKIN4) {\n    // «Версия 3/4»: террикончики отвалов и друза руды, подсвечивающая вход",
+      ],
+      [
+        "  if (SKIN3) {\n    // «Версия 3»: гранёный кристалл — восьмиугольный пояс, второе кольцо выше, остриё выше",
+        "  if (SKIN3 || SKIN4) {\n    // «Версия 3/4»: гранёный кристалл — восьмиугольный пояс, второе кольцо выше, остриё выше",
+      ],
+    ],
+  },
+  {
+    file: 'public/js/models.js',
+    desc: 'v4: материалы — максимум микродеталей и кромки',
+    pairs: [
+      [
+        "export const vcMat = markShared(enhance(new THREE.MeshLambertMaterial({ vertexColors: true, flatShading: true }), { detail: SKIN3 ? 0.11 : 0.07 }));",
+        "export const vcMat = markShared(enhance(new THREE.MeshLambertMaterial({ vertexColors: true, flatShading: true }), { detail: SKIN4 ? 0.13 : SKIN3 ? 0.11 : 0.07 }));",
+      ],
+      [
+        "export const bldMat = markShared(enhance(new THREE.MeshLambertMaterial({ vertexColors: true, flatShading: true }), { ao: SKIN3 ? 0.44 : 0.34, aoH: 1.8, detail: SKIN3 ? 0.12 : 0.08, scale: 1.3 }));",
+        "export const bldMat = markShared(enhance(new THREE.MeshLambertMaterial({ vertexColors: true, flatShading: true }), { ao: SKIN4 ? 0.46 : SKIN3 ? 0.44 : 0.34, aoH: 1.8, detail: SKIN4 ? 0.13 : SKIN3 ? 0.12 : 0.08, scale: 1.3 }));",
+      ],
+      [
+        "export const rockMat = markShared(enhance(new THREE.MeshLambertMaterial({ vertexColors: true, flatShading: true }), { ao: SKIN3 ? 0.4 : 0.32, aoH: 0.8, detail: SKIN3 ? 0.16 : 0.12, scale: 2.2 }));",
+        "export const rockMat = markShared(enhance(new THREE.MeshLambertMaterial({ vertexColors: true, flatShading: true }), { ao: SKIN4 ? 0.42 : SKIN3 ? 0.4 : 0.32, aoH: 0.8, detail: SKIN4 ? 0.17 : SKIN3 ? 0.16 : 0.12, scale: 2.2 }));",
+      ],
+      [
+        "export const treeMat = markShared(enhance(windify(new THREE.MeshLambertMaterial({ vertexColors: true, flatShading: true }), 1.4, 0.006, 'wind-tree'), { ao: SKIN3 ? 0.5 : 0.42, aoH: 2.2, detail: SKIN3 ? 0.13 : 0.1, scale: 2.4, rim: SKIN3 ? 0.46 : 0.3 }));",
+        "export const treeMat = markShared(enhance(windify(new THREE.MeshLambertMaterial({ vertexColors: true, flatShading: true }), 1.4, 0.006, 'wind-tree'), { ao: SKIN4 ? 0.52 : SKIN3 ? 0.5 : 0.42, aoH: 2.2, detail: SKIN4 ? 0.14 : SKIN3 ? 0.13 : 0.1, scale: 2.4, rim: SKIN4 ? 0.5 : SKIN3 ? 0.46 : 0.3 }));",
+      ],
+      [
+        "export const bushMat = markShared(enhance(windify(new THREE.MeshLambertMaterial({ vertexColors: true, flatShading: true }), 0.2, 0.05, 'wind-bush'), { ao: SKIN3 ? 0.46 : 0.38, aoH: 0.7, detail: SKIN3 ? 0.13 : 0.1, scale: 3.0, rim: SKIN3 ? 0.44 : 0.3 }));",
+        "export const bushMat = markShared(enhance(windify(new THREE.MeshLambertMaterial({ vertexColors: true, flatShading: true }), 0.2, 0.05, 'wind-bush'), { ao: SKIN4 ? 0.48 : SKIN3 ? 0.46 : 0.38, aoH: 0.7, detail: SKIN4 ? 0.13 : SKIN3 ? 0.13 : 0.1, scale: 3.0, rim: SKIN4 ? 0.48 : SKIN3 ? 0.44 : 0.3 }));",
+      ],
+    ],
+  },
+  {
+    file: 'public/js/models.js',
+    desc: 'v4: юниты — оттенки кожи, кэш отдельный',
+    pairs: [
+      [
+        "export function unitPartGeos(color, hairIdx = 0) {\n  const shirt = new THREE.Color(color).getHex();\n  const dark = shade(shirt, 0.7);\n  return cachedPart('u' + shirt + '_' + hairIdx, () => {",
+        "export function unitPartGeos(color, hairIdx = 0) {\n  const shirt = new THREE.Color(color).getHex();\n  const dark = shade(shirt, 0.7);\n  // «Версия 4»: живая кожа — оттенок зависит от причёски (детерминированно по кэшу)\n  const sk = SKIN4 ? shade(SKIN, 0.9 + (hairIdx % 3) * 0.06) : SKIN;\n  return cachedPart('u' + shirt + '_' + hairIdx + (SKIN4 ? '_v4' : ''), () => {",
+      ],
+      [
+        "    body.box(0.12, 0.1, 0.12, SKIN, 0, 1.52, 0);\n    body.box(0.36, 0.36, 0.34, SKIN, 0, 1.74, 0);",
+        "    body.box(0.12, 0.1, 0.12, sk, 0, 1.52, 0);\n    body.box(0.36, 0.36, 0.34, sk, 0, 1.74, 0);",
+      ],
+      [
+        "    body.box(0.06, 0.08, 0.06, shade(SKIN, 0.9), 0, 1.7, 0.19);",
+        "    body.box(0.06, 0.08, 0.06, shade(sk, 0.9), 0, 1.7, 0.19);",
+      ],
+      [
+        "    arm.box(0.14, 0.2, 0.15, SKIN, 0, -0.48, 0);\n    arm.box(0.15, 0.12, 0.16, SKIN, 0, -0.63, 0.01);",
+        "    arm.box(0.14, 0.2, 0.15, sk, 0, -0.48, 0);\n    arm.box(0.15, 0.12, 0.16, sk, 0, -0.63, 0.01);",
+      ],
+      [
+        "    low.box(0.36, 0.36, 0.34, SKIN, 0, 1.72, 0);",
+        "    low.box(0.36, 0.36, 0.34, sk, 0, 1.72, 0);",
+      ],
+    ],
+  },
+  {
+    file: 'public/js/models.js',
+    desc: 'v4: одежда юнитов — туника с каймой, диагональная перевязь, плащ-накидка, сумка, манжеты, высокие сапоги',
+    pairs: [[
+      "    low.box(0.16, 0.62, 0.17, shirt, -0.33, 1.15, 0);\n    low.box(0.16, 0.62, 0.17, shirt, 0.33, 1.15, 0);\n    return { body: body.build(), leg: leg.build(), arm: arm.build(), low: low.build() };",
+      "    low.box(0.16, 0.62, 0.17, shirt, -0.33, 1.15, 0);\n    low.box(0.16, 0.62, 0.17, shirt, 0.33, 1.15, 0);\n    if (SKIN4) {\n      // «Версия 4»: слоёная одежда поверх базовой фигуры (анимация не задета — те же группы)\n      body.box(0.54, 0.16, 0.34, dark, 0, 1.03, 0);                       // кайма туники\n      body.box(0.07, 0.62, 0.03, 0x4a3220, 0.1, 1.2, 0.17, 0.3, 0, 0.12);  // перевязь через грудь\n      body.box(0.08, 0.1, 0.05, 0xd9a520, 0.18, 1.02, 0.16);              // пряжка на перевязи\n      body.box(0.16, 0.09, 0.32, dark, -0.25, 1.5, 0);                    // наплечники\n      body.box(0.16, 0.09, 0.32, dark, 0.25, 1.5, 0);\n      body.box(0.13, 0.15, 0.07, 0x6b4a2a, -0.2, 0.95, 0.18);             // сумка на поясе\n      body.box(0.36, 0.08, 0.05, HAIR[hairIdx], 0, 1.88, 0.15);           // чёлка\n      body.box(0.46, 0.3, 0.06, shade(shirt, 0.55), 0, 1.28, -0.19);      // складка плаща сзади\n      arm.box(0.17, 0.07, 0.18, dark, 0, -0.35, 0);                       // манжеты\n      leg.box(0.22, 0.14, 0.24, shade(BOOTS, 1.25), 0, -0.52, 0.01);      // верх сапога\n      leg.box(0.23, 0.06, 0.31, 0x2e2620, 0, -0.81, 0.03);                // подошва\n    }\n    return { body: body.build(), leg: leg.build(), arm: arm.build(), low: low.build() };",
+    ]],
+  },
+  {
+    file: 'public/js/scene.js',
+    desc: 'v4: палитра — приглушённые естественные тона',
+    pairs: [[
+      "  water: 0x3fd4c4, waterDeep: 0x0a5c8c,\n});",
+      "  water: 0x3fd4c4, waterDeep: 0x0a5c8c,\n});\n// ---- «Версия 4»: естественно-реалистичная палитра — спокойная зелень, тёплая земля ----\nexport const SKIN4 = (() => { try { return localStorage.getItem('uiSkin') === 'v4'; } catch (e) { return false; } })();\nif (SKIN4) Object.assign(PALETTE, {\n  skyTop: 0x4682c4, skyHorizon: 0xdcd0be, fog: 0xd6cfc2,\n  hemiSky: 0xc9dcf5, hemiGround: 0x5e7a44,\n  grass: [0x74b848, 0x67ad3e, 0x81c152, 0x6db344],\n  grassDark: [0x478531, 0x52923a, 0x3f7d2c],\n  sand: 0xd9c491, dirt: 0x8f7448, rock: [0x8a8a82, 0x7c7c76, 0x979588],\n  water: 0x2f9e9e, waterDeep: 0x0c4f7e,\n});",
+    ]],
+  },
+  {
+    file: 'public/js/scene.js',
+    desc: 'v4: экспозиция 1.03 (контраст вместо пересвета)',
+    pairs: [[
+      "renderer.toneMappingExposure = SKIN3 ? 1.1 : SKIN2 ? 1.06 : 1.0;   // v3 — ярче; v2 — чуть ярче и теплее",
+      "renderer.toneMappingExposure = SKIN4 ? 1.03 : SKIN3 ? 1.1 : SKIN2 ? 1.06 : 1.0;   // v4 — контраст; v3 — ярче",
+    ]],
+  },
+  {
+    file: 'public/js/scene.js',
+    desc: 'v4: свет — нейтрально-тёплое солнце, спокойное заполнение',
+    pairs: [
+      [
+        "    const hemi = this.hemi = new THREE.HemisphereLight(SKIN3 ? 0xd2e2ff : SKIN2 ? 0xd8e6ff : 0xc8e2ff, SKIN3 ? 0x6a8f45 : SKIN2 ? 0x7a9a52 : 0x86784f, SKIN3 ? 1.18 : SKIN2 ? 1.12 : 1.0);",
+        "    const hemi = this.hemi = new THREE.HemisphereLight(SKIN4 ? 0xc9dcf5 : SKIN3 ? 0xd2e2ff : SKIN2 ? 0xd8e6ff : 0xc8e2ff, SKIN4 ? 0x5e7a44 : SKIN3 ? 0x6a8f45 : SKIN2 ? 0x7a9a52 : 0x86784f, SKIN4 ? 1.05 : SKIN3 ? 1.18 : SKIN2 ? 1.12 : 1.0);",
+      ],
+      [
+        "    const amb = new THREE.AmbientLight(SKIN3 ? 0xcfe0ff : SKIN2 ? 0xcfd8ff : 0xbfd4ff, SKIN3 ? 0.18 : SKIN2 ? 0.16 : 0.12);",
+        "    const amb = new THREE.AmbientLight(SKIN4 ? 0xc9d4ea : SKIN3 ? 0xcfe0ff : SKIN2 ? 0xcfd8ff : 0xbfd4ff, SKIN4 ? 0.14 : SKIN3 ? 0.18 : SKIN2 ? 0.16 : 0.12);",
+      ],
+      [
+        "    const sun = this.sun = new THREE.DirectionalLight(SKIN3 ? 0xfff6e2 : SKIN2 ? 0xfff3da : 0xffe2b4, SKIN3 ? 3.2 : SKIN2 ? 3.1 : 2.95);",
+        "    const sun = this.sun = new THREE.DirectionalLight(SKIN4 ? 0xfff1dd : SKIN3 ? 0xfff6e2 : SKIN2 ? 0xfff3da : 0xffe2b4, SKIN4 ? 3.0 : SKIN3 ? 3.2 : SKIN2 ? 3.1 : 2.95);",
+      ],
+    ],
+  },
+  {
+    file: 'public/js/scene.js',
+    desc: 'v4: вода — выше волны и сильнее рябь (течение читается)',
+    pairs: [
+      [
+        "          wp.y += sin(wp.x * 0.05 + uTime * 0.9) * 0.16 + cos(wp.z * 0.06 + uTime * 0.7) * 0.14;",
+        "          wp.y += sin(wp.x * 0.05 + uTime * 0.9) * ((SKIN3 || SKIN4) ? 0.19 : 0.16) + cos(wp.z * 0.06 + uTime * 0.7) * ((SKIN3 || SKIN4) ? 0.16 : 0.14);",
+      ],
+      [
+        "          vec3 n = normalize(vec3(-g.x * 0.07, 1.0, -g.y * 0.07));",
+        "          vec3 n = normalize(vec3(-g.x * ((SKIN3 || SKIN4) ? 0.095 : 0.07), 1.0, -g.y * ((SKIN3 || SKIN4) ? 0.095 : 0.07)));",
+      ],
+      [
+        "      cShallow: { value: new THREE.Color(SKIN3 ? 0x53e8d6 : SKIN2 ? 0x49e0d2 : 0x4fd6d2) }, cDeep: { value: new THREE.Color(SKIN3 ? 0x0a5488 : SKIN2 ? 0x0d5a94 : 0x13608f) },\n      cSky: { value: new THREE.Color(SKIN3 ? 0xdaf2f0 : SKIN2 ? 0xd2ecf2 : 0xbfe0f2) }, cSun: { value: new THREE.Color(SKIN3 ? 0xfff8e8 : SKIN2 ? 0xfff4dc : 0xfff1d6) }, cFoam: { value: new THREE.Color(SKIN3 ? 0xfaffff : SKIN2 ? 0xf8feff : 0xf4fbff) },",
+        "      cShallow: { value: new THREE.Color(SKIN4 ? 0x39b8b0 : SKIN3 ? 0x53e8d6 : SKIN2 ? 0x49e0d2 : 0x4fd6d2) }, cDeep: { value: new THREE.Color(SKIN4 ? 0x0c4f7e : SKIN3 ? 0x0a5488 : SKIN2 ? 0x0d5a94 : 0x13608f) },\n      cSky: { value: new THREE.Color(SKIN4 ? 0xd8e6e0 : SKIN3 ? 0xdaf2f0 : SKIN2 ? 0xd2ecf2 : 0xbfe0f2) }, cSun: { value: new THREE.Color(SKIN4 ? 0xfff2d8 : SKIN3 ? 0xfff8e8 : SKIN2 ? 0xfff4dc : 0xfff1d6) }, cFoam: { value: new THREE.Color(SKIN4 ? 0xf6fbfa : SKIN3 ? 0xfaffff : SKIN2 ? 0xf8feff : 0xf4fbff) },",
+      ],
+    ],
+  },
+  {
+    file: 'public/js/scene.js',
+    desc: 'v4: солнце неба — спокойнее; bloom ×1.15',
+    pairs: [
+      [
+        "        fogC: { value: new THREE.Color(PALETTE.fog) }, sunC: { value: new THREE.Color(SKIN3 ? 0xffe2b4 : 0xffd9a0) },",
+        "        fogC: { value: new THREE.Color(PALETTE.fog) }, sunC: { value: new THREE.Color(SKIN4 ? 0xffdfae : SKIN3 ? 0xffe2b4 : 0xffd9a0) },",
+      ],
+      [
+        "    if (this.bloom) { this.bloom.strength = A.bloom + (N.bloom - A.bloom) * n; if (SKIN3) this.bloom.strength *= 1.28; }",
+        "    if (this.bloom) { this.bloom.strength = A.bloom + (N.bloom - A.bloom) * n; if (SKIN4) this.bloom.strength *= 1.15; else if (SKIN3) this.bloom.strength *= 1.28; }",
+      ],
+    ],
+  },
+  {
+    file: 'public/js/thumbs.js',
+    desc: 'v4: кэш иконок четвёртой версии отдельно (сигнатура v3-v4)',
+    pairs: [
+      [
+        "// «Версия 3» — свой кэш (v3-v3): новые модели меняют превью\nconst SKIN3 = (() => { try { return localStorage.getItem('uiSkin') === 'v3'; } catch (e) { return false; } })();",
+        "// «Версия 3» — свой кэш (v3-v3): новые модели меняют превью\nconst SKIN3 = (() => { try { return localStorage.getItem('uiSkin') === 'v3'; } catch (e) { return false; } })();\n// «Версия 4» — свой кэш (v3-v4)\nconst SKIN4 = (() => { try { return localStorage.getItem('uiSkin') === 'v4'; } catch (e) { return false; } })();",
+      ],
+      [
+        "  return 'v3' + (SKIN2 ? '-v2' : SKIN3 ? '-v3' : '') + '|' + Object.keys(ITEMS).sort().join(',') + '|' + Object.keys(BUILDINGS).sort().join(',') + '|' + Object.keys(CARRIAGES).sort().join(',') + '|' + JSON.stringify(MAT_COLOR);",
+        "  return 'v3' + (SKIN2 ? '-v2' : SKIN3 ? '-v3' : SKIN4 ? '-v4' : '') + '|' + Object.keys(ITEMS).sort().join(',') + '|' + Object.keys(BUILDINGS).sort().join(',') + '|' + Object.keys(CARRIAGES).sort().join(',') + '|' + JSON.stringify(MAT_COLOR);",
+      ],
+    ],
+  },
+  {
+    file: 'public/js/icons.js',
+    desc: 'v4: тонкие иконки и в четвёртой версии',
+    pairs: [
+      [
+        "// ---- «Версия 3»: новые иконки — тонкая линия, единый минимальный стиль ----\nconst SKIN3 = (() => { try { return localStorage.getItem('uiSkin') === 'v3'; } catch (e) { return false; } })();\nif (SKIN3) Object.assign(ICONS, {",
+        "// ---- «Версия 3»: новые иконки — тонкая линия, единый минимальный стиль ----\nconst SKIN3 = (() => { try { return localStorage.getItem('uiSkin') === 'v3'; } catch (e) { return false; } })();\nconst SKIN4 = (() => { try { return localStorage.getItem('uiSkin') === 'v4'; } catch (e) { return false; } })();\nif (SKIN3 || SKIN4) Object.assign(ICONS, {",
+      ],
+    ],
+  },
+  {
+    file: 'public/js/hud.js',
+    desc: 'v4: пункт «Версия 4 — реализм» в выборе оформления',
+    pairs: [
+      [
+        "${[['classic', 'Классика (оригинал)'], ['v2', 'Версия 2 — новый стиль'], ['v3', 'Версия 3 — новые модели и интерфейс']].map(([v, n]) => `<option value=\"${v}\"${(function () { try { const s = localStorage.getItem('uiSkin'); return (s === 'v2' || s === 'v3') ? s : 'classic'; } catch (e) { return 'classic'; } })() === v ? ' selected' : ''}>${n}</option>`).join('')}",
+        "${[['classic', 'Классика (оригинал)'], ['v2', 'Версия 2 — новый стиль'], ['v3', 'Версия 3 — новые модели и интерфейс'], ['v4', 'Версия 4 — реализм']].map(([v, n]) => `<option value=\"${v}\"${(function () { try { const s = localStorage.getItem('uiSkin'); return (s === 'v2' || s === 'v3' || s === 'v4') ? s : 'classic'; } catch (e) { return 'classic'; } })() === v ? ' selected' : ''}>${n}</option>`).join('')}",
+      ],
+      [
+        "      if (el.dataset.inp === 'skin') {\n        try { localStorage.setItem('uiSkin', el.value); } catch (e) { /* нет localStorage */ }\n        const l2 = document.getElementById('cssV2'); if (l2) l2.disabled = el.value !== 'v2';\n        const l3 = document.getElementById('cssV3'); if (l3) l3.disabled = el.value !== 'v3';\n        this.toast(el.value === 'classic' ? 'Классическое оформление: интерфейс обновился; мир станет прежним после перезагрузки страницы (F5)' : 'Оформление «' + (el.value === 'v3' ? 'Версия 3' : 'Версия 2') + '»: интерфейс обновился; мир станет новым после перезагрузки страницы (F5)', 'info');\n      }",
+        "      if (el.dataset.inp === 'skin') {\n        try { localStorage.setItem('uiSkin', el.value); } catch (e) { /* нет localStorage */ }\n        const l2 = document.getElementById('cssV2'); if (l2) l2.disabled = el.value !== 'v2';\n        const l3 = document.getElementById('cssV3'); if (l3) l3.disabled = !(el.value === 'v3' || el.value === 'v4');\n        const l4 = document.getElementById('cssV4'); if (l4) l4.disabled = el.value !== 'v4';\n        this.toast(el.value === 'classic' ? 'Классическое оформление: интерфейс обновился; мир станет прежним после перезагрузки страницы (F5)' : 'Оформление «' + (el.value === 'v4' ? 'Версия 4' : el.value === 'v3' ? 'Версия 3' : 'Версия 2') + '»: интерфейс обновился; мир станет новым после перезагрузки страницы (F5)', 'info');\n      }",
+      ],
+      [
+        "    // «Версия 3»: вертикальный док слева — короткие подписи (длинные не влезают в колонку)\n    if (function () { try { return localStorage.getItem('uiSkin') === 'v3'; } catch (e) { return false; } }()) {",
+        "    // «Версия 3/4»: вертикальный док слева — короткие подписи (длинные не влезают в колонку)\n    if (function () { try { const s = localStorage.getItem('uiSkin'); return s === 'v3' || s === 'v4'; } catch (e) { return false; } }()) {",
+      ],
+    ],
+  },
+  {
+    file: 'public/index.html',
+    desc: 'v4: стили четвёртой версии (cssV4) + загрузчик трёх тем',
+    pairs: [[
+      "<link rel=\"stylesheet\" href=\"/css/v3.css\" id=\"cssV3\" disabled>\n<script>try { var sk = localStorage.getItem('uiSkin'); if (sk === 'v2') document.getElementById('cssV2').disabled = false; if (sk === 'v3') document.getElementById('cssV3').disabled = false; } catch (e) { /* нет localStorage */ }</script>",
+      "<link rel=\"stylesheet\" href=\"/css/v3.css\" id=\"cssV3\" disabled>\n<link rel=\"stylesheet\" href=\"/css/v4.css\" id=\"cssV4\" disabled>\n<script>try { var sk = localStorage.getItem('uiSkin'); if (sk === 'v2') document.getElementById('cssV2').disabled = false; if (sk === 'v3' || sk === 'v4') { document.getElementById('cssV3').disabled = false; if (sk === 'v4') document.getElementById('cssV4').disabled = false; } } catch (e) { /* нет localStorage */ }</script>",
+    ]],
+  },
 ];
 
 // Применяет все патчи; возвращает список фактически применённых описаний.

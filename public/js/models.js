@@ -11,6 +11,8 @@ import { PALETTE, MAT_COLOR, ITEMS, BUILDINGS, CARRIAGES, BASE_RADIUS } from '..
 const SKIN2 = (() => { try { return localStorage.getItem('uiSkin') === 'v2'; } catch (e) { return false; } })();
 // «Версия 3»: модели с нуля (деревья, скалы, шахты, Сердце) — uiSkin=v3; оригинал не тронут.
 const SKIN3 = (() => { try { return localStorage.getItem('uiSkin') === 'v3'; } catch (e) { return false; } })();
+// «Версия 4» (uiSkin=v4): реализм — наследует модели v3, добавляет одежду юнитов и глубже отделку.
+const SKIN4 = (() => { try { return localStorage.getItem('uiSkin') === 'v4'; } catch (e) { return false; } })();
 import { MINE_LEN, MINE_HALF_W, MINE_MOUND_R, BRIDGE_HALF_W, mulberry32 } from '../shared/terrain.js';
 import { MOUND, moundFront } from '../shared/mine.js';
 import { enhance } from './look.js';
@@ -40,10 +42,10 @@ export function disposeObject3D(root) {
   });
 }
 
-export const vcMat = markShared(enhance(new THREE.MeshLambertMaterial({ vertexColors: true, flatShading: true }), { detail: SKIN3 ? 0.11 : 0.07 }));
+export const vcMat = markShared(enhance(new THREE.MeshLambertMaterial({ vertexColors: true, flatShading: true }), { detail: SKIN4 ? 0.13 : SKIN3 ? 0.11 : 0.07 }));
 // постройки: контактная тень у земли + микродетали
-export const bldMat = markShared(enhance(new THREE.MeshLambertMaterial({ vertexColors: true, flatShading: true }), { ao: SKIN3 ? 0.44 : 0.34, aoH: 1.8, detail: SKIN3 ? 0.12 : 0.08, scale: 1.3 }));
-export const rockMat = markShared(enhance(new THREE.MeshLambertMaterial({ vertexColors: true, flatShading: true }), { ao: SKIN3 ? 0.4 : 0.32, aoH: 0.8, detail: SKIN3 ? 0.16 : 0.12, scale: 2.2 }));
+export const bldMat = markShared(enhance(new THREE.MeshLambertMaterial({ vertexColors: true, flatShading: true }), { ao: SKIN4 ? 0.46 : SKIN3 ? 0.44 : 0.34, aoH: 1.8, detail: SKIN4 ? 0.13 : SKIN3 ? 0.12 : 0.08, scale: 1.3 }));
+export const rockMat = markShared(enhance(new THREE.MeshLambertMaterial({ vertexColors: true, flatShading: true }), { ao: SKIN4 ? 0.42 : SKIN3 ? 0.4 : 0.32, aoH: 0.8, detail: SKIN4 ? 0.17 : SKIN3 ? 0.16 : 0.12, scale: 2.2 }));
 // Ветер для деревьев и кустов: крона качается тем сильнее, чем выше точка (тень качается вместе с ней)
 export const windUniforms = { uTime: { value: 0 } };
 const WIND_GLSL = `
@@ -67,9 +69,9 @@ function windify(mat, start, amp, key) {
   mat.customProgramCacheKey = () => key;
   return mat;
 }
-export const treeMat = markShared(enhance(windify(new THREE.MeshLambertMaterial({ vertexColors: true, flatShading: true }), 1.4, 0.006, 'wind-tree'), { ao: SKIN3 ? 0.5 : 0.42, aoH: 2.2, detail: SKIN3 ? 0.13 : 0.1, scale: 2.4, rim: SKIN3 ? 0.46 : 0.3 }));
+export const treeMat = markShared(enhance(windify(new THREE.MeshLambertMaterial({ vertexColors: true, flatShading: true }), 1.4, 0.006, 'wind-tree'), { ao: SKIN4 ? 0.52 : SKIN3 ? 0.5 : 0.42, aoH: 2.2, detail: SKIN4 ? 0.14 : SKIN3 ? 0.13 : 0.1, scale: 2.4, rim: SKIN4 ? 0.5 : SKIN3 ? 0.46 : 0.3 }));
 export const treeDepthMat = markShared(windify(new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking }), 1.4, 0.006, 'wind-tree-depth'));
-export const bushMat = markShared(enhance(windify(new THREE.MeshLambertMaterial({ vertexColors: true, flatShading: true }), 0.2, 0.05, 'wind-bush'), { ao: SKIN3 ? 0.46 : 0.38, aoH: 0.7, detail: SKIN3 ? 0.13 : 0.1, scale: 3.0, rim: SKIN3 ? 0.44 : 0.3 }));
+export const bushMat = markShared(enhance(windify(new THREE.MeshLambertMaterial({ vertexColors: true, flatShading: true }), 0.2, 0.05, 'wind-bush'), { ao: SKIN4 ? 0.48 : SKIN3 ? 0.46 : 0.38, aoH: 0.7, detail: SKIN4 ? 0.13 : SKIN3 ? 0.13 : 0.1, scale: 3.0, rim: SKIN4 ? 0.48 : SKIN3 ? 0.44 : 0.3 }));
 export const bushDepthMat = markShared(windify(new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking }), 0.2, 0.05, 'wind-bush-depth'));
 // сезонные биомы: листва, камни и крыши построек перекрашиваются по зоне карты (только вид)
 export const moundMat = markShared(enhance(new THREE.MeshLambertMaterial({ vertexColors: true, flatShading: true }), { detail: 0.07 }));
@@ -252,7 +254,7 @@ export function treeGeometries() {
   const ancH = g.build();
   g = new GB(42); g.cyl(0.55, 0.8, 4.6, 6, P.ancientTrunk, 0, 2.3, 0); g.ico(3.1, ac[0], 0, 7, 0, 1.2, 0.8, 1.2, 0.2, 1);
   out[3] = { high: markShared(bakeShade(ancH, 0, 9.8, 0.55, 1.14)), low: markShared(bakeShade(g.build(), 0, 9.8, 0.55, 1.14)) };
-  if (SKIN3) return treeGeometriesV3();
+  if (SKIN3 || SKIN4) return treeGeometriesV3();
   return out;
 }
 
@@ -487,7 +489,7 @@ function rockGeometriesV3() {
   base[12] = { high: markShared(g.build()), low: base[12].low };
   return base;
 }
-export function rockGeometries() { return SKIN3 ? rockGeometriesV3() : rockGeometriesBase(); }
+export function rockGeometries() { return (SKIN3 || SKIN4) ? rockGeometriesV3() : rockGeometriesBase(); }
 
 // ---------------------------------------------------------------- шахта
 export function createMineModel(m, oreType, world) {
@@ -532,7 +534,7 @@ export function createMineModel(m, oreType, world) {
   g.box(1.0, 0.55, 1.3, 0x5c636b, 0, FY + 0.6, 2.4);
   g.box(0.9, 0.12, 1.2, oreCol, 0, FY + 0.9, 2.4);
   for (const sx of [-0.45, 0.45]) for (const sz of [1.95, 2.85]) g.cyl(0.16, 0.16, 0.08, 8, 0x3d3a35, sx, FY + 0.27, sz, 0, 0, Math.PI / 2);
-  if (!SKIN3) {
+  if (!(SKIN3 || SKIN4)) {
     // портал (классика)
     g.box(0.5, H + 1.0, 0.5, 0x7a5430, -HW - 0.1, (H + 1.0) / 2, 0.1);
     g.box(0.5, H + 1.0, 0.5, 0x7a5430, HW + 0.1, (H + 1.0) / 2, 0.1);
@@ -559,8 +561,8 @@ export function createMineModel(m, oreType, world) {
     g.dodec(1.05 + r() * 0.25, pick(P.rock, r), sd * (HW + 1.45), 0.35, -0.55, 1.1, 0.8, 1.0, 0.12, r() * 3);
     g.dodec(0.6 + r() * 0.2, pick(P.rock, r), sd * (HW + 2.6), 0.2, -1.4, 1, 0.75, 1, 0.1, r() * 3);
   }
-  if (SKIN3) {
-    // «Версия 3»: террикончики отвалов и друза руды, подсвечивающая вход
+  if (SKIN3 || SKIN4) {
+    // «Версия 3/4»: террикончики отвалов и друза руды, подсвечивающая вход
     g.dodec(1.5 + r() * 0.3, shade(P.rock[1], 0.9), -(HW + 3.6), 0.42, 1.8 + r(), 1.25, 0.75, 1.1, 0.12, r() * 3);
     g.dodec(1.1 + r() * 0.25, shade(P.rock[0], 0.92), HW + 3.8, 0.34, 2.2 + r(), 1.15, 0.7, 1.05, 0.1, r() * 3);
     g.dodec(0.8, shade(P.rock[2], 0.95), -(HW + 2.7), 0.26, -2.0, 1.1, 0.65, 1, 0.08, r() * 3);
@@ -828,34 +830,50 @@ function shade(hex, f) { _c.set(hex); return new THREE.Color(Math.min(1, _c.r * 
 export function unitPartGeos(color, hairIdx = 0) {
   const shirt = new THREE.Color(color).getHex();
   const dark = shade(shirt, 0.7);
-  return cachedPart('u' + shirt + '_' + hairIdx, () => {
+  // «Версия 4»: живая кожа — оттенок зависит от причёски (детерминированно по кэшу)
+  const sk = SKIN4 ? shade(SKIN, 0.9 + (hairIdx % 3) * 0.06) : SKIN;
+  return cachedPart('u' + shirt + '_' + hairIdx + (SKIN4 ? '_v4' : ''), () => {
     const body = new GB(1);
     body.box(0.5, 0.58, 0.3, shirt, 0, 1.2, 0);
     body.box(0.52, 0.12, 0.32, 0x5c3a1e, 0, 0.94, 0);
     body.box(0.08, 0.08, 0.04, 0xd9a520, 0, 0.94, 0.17);
     body.box(0.46, 0.18, 0.28, PANTS, 0, 0.84, 0);
     body.box(0.18, 0.1, 0.31, dark, 0, 1.44, 0);
-    body.box(0.12, 0.1, 0.12, SKIN, 0, 1.52, 0);
-    body.box(0.36, 0.36, 0.34, SKIN, 0, 1.74, 0);
+    body.box(0.12, 0.1, 0.12, sk, 0, 1.52, 0);
+    body.box(0.36, 0.36, 0.34, sk, 0, 1.74, 0);
     body.box(0.38, 0.12, 0.36, HAIR[hairIdx], 0, 1.95, -0.01);
     body.box(0.38, 0.22, 0.08, HAIR[hairIdx], 0, 1.82, -0.16);
     body.box(0.06, 0.06, 0.02, 0x2a2a2a, -0.08, 1.76, 0.175);
     body.box(0.06, 0.06, 0.02, 0x2a2a2a, 0.08, 1.76, 0.175);
-    body.box(0.06, 0.08, 0.06, shade(SKIN, 0.9), 0, 1.7, 0.19);
+    body.box(0.06, 0.08, 0.06, shade(sk, 0.9), 0, 1.7, 0.19);
     const leg = new GB(2);
     leg.box(0.19, 0.62, 0.21, PANTS, 0, -0.31, 0);
     leg.box(0.21, 0.24, 0.28, BOOTS, 0, -0.7, 0.03);
     const arm = new GB(3);
     arm.box(0.16, 0.4, 0.17, shirt, 0, -0.18, 0);
-    arm.box(0.14, 0.2, 0.15, SKIN, 0, -0.48, 0);
-    arm.box(0.15, 0.12, 0.16, SKIN, 0, -0.63, 0.01);
+    arm.box(0.14, 0.2, 0.15, sk, 0, -0.48, 0);
+    arm.box(0.15, 0.12, 0.16, sk, 0, -0.63, 0.01);
     // низкий LOD: цельная фигура
     const low = new GB(4);
     low.box(0.5, 0.6, 0.3, shirt, 0, 1.2, 0);
     low.box(0.46, 0.85, 0.26, PANTS, 0, 0.45, 0);
-    low.box(0.36, 0.36, 0.34, SKIN, 0, 1.72, 0);
+    low.box(0.36, 0.36, 0.34, sk, 0, 1.72, 0);
     low.box(0.16, 0.62, 0.17, shirt, -0.33, 1.15, 0);
     low.box(0.16, 0.62, 0.17, shirt, 0.33, 1.15, 0);
+    if (SKIN4) {
+      // «Версия 4»: слоёная одежда поверх базовой фигуры (анимация не задета — те же группы)
+      body.box(0.54, 0.16, 0.34, dark, 0, 1.03, 0);                       // кайма туники
+      body.box(0.07, 0.62, 0.03, 0x4a3220, 0.1, 1.2, 0.17, 0.3, 0, 0.12);  // перевязь через грудь
+      body.box(0.08, 0.1, 0.05, 0xd9a520, 0.18, 1.02, 0.16);              // пряжка на перевязи
+      body.box(0.16, 0.09, 0.32, dark, -0.25, 1.5, 0);                    // наплечники
+      body.box(0.16, 0.09, 0.32, dark, 0.25, 1.5, 0);
+      body.box(0.13, 0.15, 0.07, 0x6b4a2a, -0.2, 0.95, 0.18);             // сумка на поясе
+      body.box(0.36, 0.08, 0.05, HAIR[hairIdx], 0, 1.88, 0.15);           // чёлка
+      body.box(0.46, 0.3, 0.06, shade(shirt, 0.55), 0, 1.28, -0.19);      // складка плаща сзади
+      arm.box(0.17, 0.07, 0.18, dark, 0, -0.35, 0);                       // манжеты
+      leg.box(0.22, 0.14, 0.24, shade(BOOTS, 1.25), 0, -0.52, 0.01);      // верх сапога
+      leg.box(0.23, 0.06, 0.31, 0x2e2620, 0, -0.81, 0.03);                // подошва
+    }
     return { body: body.build(), leg: leg.build(), arm: arm.build(), low: low.build() };
   });
 }
@@ -1169,8 +1187,8 @@ function flagPole(g, color, x, y, z, h = 2.4) {
   g.box(0.04, 0.6, 0.9, color, x, y + h - 0.35, z + 0.47);
 }
 export function heartStoneGeometry() {
-  if (SKIN3) {
-    // «Версия 3»: гранёный кристалл — восьмиугольный пояс, второе кольцо выше, остриё выше
+  if (SKIN3 || SKIN4) {
+    // «Версия 3/4»: гранёный кристалл — восьмиугольный пояс, второе кольцо выше, остриё выше
     const pts = [];
     const top = new THREE.Vector3(0, 2.75, 0), bot = new THREE.Vector3(0, -1.7, 0);
     const ring = [], ring2 = [];

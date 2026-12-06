@@ -1,0 +1,64 @@
+/* =====================================================================
+   «Камень Сердца — Версия 4 (реализм)»: премиальный слой поверх каркаса
+   Версии 3 (док слева наследуется). Глубокое стекло с верхним бликом,
+   шумовая плёнка, светящаяся градиентная кромка, живой экран входа.
+   ===================================================================== */
+:root {
+  --panel: linear-gradient(180deg, rgba(21, 24, 33, 0.86), rgba(12, 14, 20, 0.9));
+  --gold: #86ecd6;
+  --gold2: #3fbfa8;
+  --accent: #b0a0ff;
+}
+
+/* тончайшая шумовая плёнка поверх всего — уходит «цифровая стерильность» */
+body::after {
+  background:
+    radial-gradient(60% 42% at 0% 100%, rgba(63, 191, 168, 0.12), transparent 60%),
+    radial-gradient(52% 38% at 100% 0%, rgba(176, 160, 255, 0.12), transparent 60%),
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='140' height='140'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='2'/%3E%3CfeColorMatrix values='0 0 0 0 1 0 0 0 0 1 0 0 0 0 1 0 0 0 0.05 0'/%3E%3C/filter%3E%3Crect width='140' height='140' filter='url(%23n)'/%3E%3C/svg%3E");
+}
+
+/* поверхности: верхний блик + внутренняя светящаяся кромка */
+.res, .tbtn, #panel, .mcard, #inspect, .toast, #modeHint, #basePick, #coordBar, .auth-card, #tooltip {
+  box-shadow: 0 18px 44px rgba(2, 4, 10, 0.5), inset 0 1px 0 rgba(255, 255, 255, 0.1), inset 0 0 24px rgba(120, 200, 180, 0.045);
+}
+.res::after, .mcard::after {
+  content: ''; position: absolute; inset: 0; border-radius: inherit; padding: 1px; pointer-events: none;
+  background: linear-gradient(155deg, rgba(134, 236, 214, 0.35), transparent 36%, transparent 64%, rgba(176, 160, 255, 0.32));
+  -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0); -webkit-mask-composite: xor; mask-composite: exclude;
+}
+
+/* кнопки: блик-свип при наведении */
+.btn { position: relative; overflow: hidden; }
+.btn::after { content: ''; position: absolute; top: 0; left: -60%; width: 40%; height: 100%; background: linear-gradient(100deg, transparent, rgba(255, 255, 255, 0.16), transparent); transform: skewX(-18deg); transition: left .45s ease; pointer-events: none; }
+.btn:hover::after { left: 130%; }
+
+/* док: активная вкладка пульсирует светом */
+html:not(.touch) #ptabs { border-radius: 20px; }
+html:not(.touch) #ptabs button.on { background: linear-gradient(180deg, rgba(134, 236, 214, 0.2), rgba(176, 160, 255, 0.1)); box-shadow: 0 0 14px rgba(134, 236, 214, 0.14) inset; }
+@keyframes v4pulse { 50% { opacity: 0.55; } }
+html:not(.touch) #ptabs button.on::after { animation: v4pulse 2.6s ease-in-out infinite; }
+
+/* ресурсы: число с тонким свечением */
+.res b { text-shadow: 0 0 8px rgba(134, 236, 214, 0.22); }
+
+/* модалки: глубже стекло и размытие фона */
+#modal { backdrop-filter: blur(6px); -webkit-backdrop-filter: blur(6px); }
+.mcard { box-shadow: 0 30px 80px rgba(0, 0, 0, 0.6), inset 0 1px 0 rgba(255, 255, 255, 0.1); }
+
+/* экран входа: живые авроры */
+@keyframes v4aur1 { 0%, 100% { transform: translate(-6%, 0) rotate(-2deg); opacity: 0.8; } 50% { transform: translate(8%, 3%) rotate(1.5deg); opacity: 1; } }
+@keyframes v4aur2 { 0%, 100% { transform: translate(5%, 2%) rotate(1deg); opacity: 0.9; } 50% { transform: translate(-7%, -2%) rotate(-1.5deg); opacity: 0.7; } }
+.screen { position: relative; overflow: hidden; }
+.screen::after { content: ''; position: absolute; inset: -20%; pointer-events: none; background:
+  radial-gradient(38% 26% at 30% 30%, rgba(134, 236, 214, 0.14), transparent 70%),
+  radial-gradient(34% 24% at 68% 58%, rgba(176, 160, 255, 0.13), transparent 70%);
+  animation: v4aur1 13s ease-in-out infinite alternate; }
+.screen .auth-card { z-index: 1; }
+
+/* заголовок логотипа: медленное переливание */
+@keyframes v4sheen { to { background-position: 200% center; } }
+.logo h1 { background: linear-gradient(90deg, #fff 20%, #a8f0e4 40%, #cdbaff 60%, #fff 80%); background-size: 200% auto; -webkit-background-clip: text; background-clip: text; animation: v4sheen 6s linear infinite; }
+
+/* ползунки настроек: мятное свечение */
+input[type="range"] { filter: drop-shadow(0 0 5px rgba(134, 236, 214, 0.35)); }

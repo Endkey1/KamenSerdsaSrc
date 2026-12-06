@@ -14,7 +14,8 @@
 <link rel="stylesheet" href="/css/newgame.css">
 <link rel="stylesheet" href="/css/v2.css" id="cssV2" disabled>
 <link rel="stylesheet" href="/css/v3.css" id="cssV3" disabled>
-<script>try { var sk = localStorage.getItem('uiSkin'); if (sk === 'v2') document.getElementById('cssV2').disabled = false; if (sk === 'v3') document.getElementById('cssV3').disabled = false; } catch (e) { /* нет localStorage */ }</script>
+<link rel="stylesheet" href="/css/v4.css" id="cssV4" disabled>
+<script>try { var sk = localStorage.getItem('uiSkin'); if (sk === 'v2') document.getElementById('cssV2').disabled = false; if (sk === 'v3' || sk === 'v4') { document.getElementById('cssV3').disabled = false; if (sk === 'v4') document.getElementById('cssV4').disabled = false; } } catch (e) { /* нет localStorage */ }</script>
 <script type="importmap">
 { "imports": {
     "three": "/vendor/three/build/three.module.js",
