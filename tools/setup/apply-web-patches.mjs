@@ -1040,6 +1040,193 @@ export const PATCHES = [
       "<link rel=\"stylesheet\" href=\"/css/v3.css\" id=\"cssV3\" disabled>\n<link rel=\"stylesheet\" href=\"/css/v4.css\" id=\"cssV4\" disabled>\n<script>try { var sk = localStorage.getItem('uiSkin'); if (sk === 'v2') document.getElementById('cssV2').disabled = false; if (sk === 'v3' || sk === 'v4') { document.getElementById('cssV3').disabled = false; if (sk === 'v4') document.getElementById('cssV4').disabled = false; } } catch (e) { /* нет localStorage */ }</script>",
     ]],
   },
+// 1) models.js — SKIN5-константа
+{
+  file: 'public/js/models.js',
+  desc: 'v5: константа стиля моделей',
+  pairs: [[
+    "const SKIN4 = (() => { try { return localStorage.getItem('uiSkin') === 'v4'; } catch (e) { return false; } })();",
+    "const SKIN4 = (() => { try { return localStorage.getItem('uiSkin') === 'v4'; } catch (e) { return false; } })();\n// «Версия 5 — шедевр»: абсолютно новые модели (ивент-оформление не тронуты)\nconst SKIN5 = (() => { try { return localStorage.getItem('uiSkin') === 'v5'; } catch (e) { return false; } })();",
+  ]],
+},
+// 2) models.js — гейт деревьев
+{
+  file: 'public/js/models.js',
+  desc: 'v5: деревья с нуля — шелестящие кроны, покривая завязи, поросль',
+  pairs: [[
+    "  if (SKIN3 || SKIN4) return treeGeometriesV3();\n  return out;\n}",
+    "  if (SKIN3 || SKIN4) return treeGeometriesV3();\n  if (SKIN5) return treeGeometriesV5();\n  return out;\n}",
+  ]],
+},
+// 3) models.js — функция деревьев V5 (вставка перед горой «export function rockGeometriesBase»)
+{
+  file: 'public/js/models.js',
+  desc: 'v5: treeGeometriesV5 — новаторские кроны, антиалиасинг, поросль',
+  pairs: [[
+    "function rockGeometriesBase() {",
+    "// ---- «Версия 5 — шедевр»: деревья с нуля.\n// Формат { high, low } и индексы прежние (0 дуб, 1 сосна, 2 берёза, 3 исполин).\n// Кроны: перекошенные кристаллоидные «капели» (ico det 1), для дуба/берёзы — завязи,\n// сосна — 9-гранные рожки со шпинделями, исполин — раскидистые веерные ветки.\nfunction treeGeometriesV5() {\n  const P = PALETTE, out = {};\n  // дуб: перекошенный ствол, горизонтальные завязи-ветки, 7 капель кроны\n  let g = new GB(511);\n  g.cyl(0.27, 0.46, 2.6, 8, P.trunk, 0, 1.3, 0, 0.1, 0.15, 0, 0.05);\n  for (let i = 0; i < 5; i++) { const a = i / 5 * Math.PI * 2 + 0.5, la = a * 0.8;\n    g.cyl(0.16, 0.12, 1.25, 6, shade(P.trunk, 0.92), Math.cos(la) * 0.5, 1.95, Math.sin(la) * 0.5, 0, 0, -a, Math.sin(a) * 0.4); }\n  const oak5 = [0x54a238, 0x68b748, 0x469430, 0x7cc452];\n  const oakB = [[1.5, 0.1, 3.7, 0.15, 1.1, 0.95, 1.1, 0.2], [1.25, 0.9, 3.3, 0.5, 1, 1, 1, 0.16], [1.15, -0.85, 3.4, -0.3, 1, 1, 1, 0.16],\n    [1.0, 0.25, 4.6, -0.2, 1, 1, 1, 0.14], [0.85, -0.35, 3.15, 1.0, 1, 0.95, 1, 0.14], [0.72, 0.6, 3.0, -0.95, 1, 0.95, 1, 0.12], [0.62, -0.15, 5.2, 0.25, 1, 1, 1, 0.1]];\n  for (const [r, x, y, z, sx, sy, sz, j] of oakB) g.ico(r, oak5[Math.floor((y * 3 + z) % 4)], x, y, z, sx, sy, sz, j, 1);\n  const oh = g.build();\n  g = new GB(512); g.cyl(0.26, 0.4, 2.4, 7, P.trunk, 0, 1.2, 0, 0.12, 0, 0, 0.04);\n  g.ico(1.6, oak5[0], 0, 3.8, 0, 1.1, 1, 1.1, 0.12, 1);\n  out[0] = { high: markShared(bakeShade(oh, 0, 5.7, 0.66, 1.18)), low: markShared(bakeShade(g.build(), 0, 5.7, 0.66, 1.18)) };\n  // сосна: ровный ствол, 9 узких рожков с длинными шпинделями (высокий узор)\n  const pn = [0x2a7044, 0x348650, 0x24663c, 0x3c9a58];\n  g = new GB(513);\n  g.cyl(0.17, 0.28, 2.1, 7, P.trunk, 0, 1.05, 0);\n  for (let i = 0; i < 9; i++) { const a = i / 9 * Math.PI * 2 + 0.2, y = 1.2 + Math.floor(i / 3) * 1.55;\n    g.cone(0.55 + (i % 2) * 0.08, 1.3, 9, pn[i % 4], Math.cos(a) * 0.82, y, Math.sin(a) * 0.82, Math.sin(a) * 0.5, 0, -Math.cos(a) * 0.5, 0.09); }\n  g.cone(0.24, 0.8, 6, pn[3], 0, 6.5, 0, 0, 0.3, 0, 0.1);\n  const ph = g.build();\n  g = new GB(514); g.cyl(0.2, 0.26, 1.9, 6, P.trunk, 0, 0.95, 0);\n  g.cone(1.6, 5.6, 7, pn[0], 0, 4.0, 0, 0, 0.2, 0, 0.08);\n  out[1] = { high: markShared(bakeShade(ph, 0.35, 7.0, 0.55, 1.18)), low: markShared(bakeShade(g.build(), 0.35, 7.0, 0.55, 1.18)) };\n  // берёза: бледный ствол с румянцем-почвой, ромбовидная крона\n  const br = [0x9ecf4a, 0xb6da58, 0x86bd42];\n  g = new GB(515);\n  g.cyl(0.12, 0.19, 4.0, 8, P.birchTrunk, 0, 2.0, 0, 0.05, 0, 0, 0.03);\n  for (let i = 0; i < 7; i++) g.box(0.09, 0.05, 0.18, 0x3a3832, 0.12 * (i % 2 ? 1 : -1), 0.4 + i * 0.5, 0.04 * (i % 3 - 1), 0, i * 1.4, 0);\n  const brB = [[1.1, 0.15, 4.5, 0, 1, 0.8, 1, 0.16], [0.85, 0.6, 3.7, 0.2, 1, 0.9, 1, 0.14], [0.78, -0.5, 3.8, -0.1, 1, 0.9, 1, 0.14], [0.7, 0.0, 5.3, 0.1, 1, 0.85, 1, 0.12], [0.66, 0.35, 4.7, -0.4, 1, 0.85, 1, 0.12], [0.6, -0.25, 4.8, 0.45, 1, 0.85, 1, 0.1]];\n  for (const [r, x, y, z, sx, sy, sz, j] of brB) g.oct(r, br[Math.floor((z * 2 + x) % 3)], x, y, z, 0.5, sx, sz, j);\n  const bh = g.build();\n  g = new GB(516); g.cyl(0.13, 0.17, 3.7, 6, P.birchTrunk, 0, 1.85, 0, 0.06, 0, 0, 0.03);\n  g.ico(1.15, br[0], 0, 4.4, 0, 0.95, 0.9, 0.95, 0.1, 1);\n  out[2] = { high: markShared(bakeShade(bh, 0.4, 5.9, 0.7, 1.14)), low: markShared(bakeShade(g.build(), 0.4, 5.9, 0.7, 1.14)) };\n  // исполин: трёхъярусный вееро-каркас, каждый ярус — по 6 ветвей со шпинделями\n  const ac = [0x378a3c, 0x449c44, 0x2f7436, 0x56a54e];\n  g = new GB(517);\n  g.cyl(0.6, 1.0, 5.0, 9, P.ancientTrunk, 0, 2.5, 0, 0.08, 0.1, 0, 0.12);\n  for (let i = 0; i < 8; i++) { const a = i / 8 * Math.PI * 2 + 0.2;\n    g.cone(0.45, 2.1, 6, shade(P.ancientTrunk, 0.9), Math.cos(a) * 1.0, 0.5, Math.sin(a) * 1.0, Math.sin(a) * 1.2, 0, -Math.cos(a) * 1.2, 0.12); }\n  for (let i = 0; i < 6; i++) { const a = i / 6 * Math.PI * 2, y = 4.4 + (i % 2) * 0.4;\n    g.cone(0.62, 2.6, 7, ac[i % 4], Math.cos(a) * 2.1, y, Math.sin(a) * 2.1, Math.sin(a) * 0.7, 0, -Math.cos(a) * 0.7, 0.14); }\n  g.ico(2.6, ac[0], 0, 7.4, 0, 1.25, 0.75, 1.25, 0.22, 1);\n  const ahn = g.build();\n  g = new GB(518); g.cyl(0.6, 0.9, 4.7, 7, P.ancientTrunk, 0, 2.35, 0);\n  g.ico(3.0, ac[0], 0, 7.0, 0, 1.25, 0.75, 1.25, 0.2, 1);\n  out[3] = { high: markShared(bakeShade(ahn, 0, 10.0, 0.55, 1.16)), low: markShared(bakeShade(g.build(), 0, 10.0, 0.55, 1.16)) };\n  return out;\n}\n\nfunction rockGeometriesBase() {",
+  ]],
+},
+// 4) models.js — гейт скал
+{
+  file: 'public/js/models.js',
+  desc: 'v5: скалы с нуля — природные сплетения, вкрапления руды',
+  pairs: [[
+    "export function rockGeometries() { return (SKIN3 || SKIN4) ? rockGeometriesV3() : rockGeometriesBase(); }",
+    "export function rockGeometries() { return SKIN5 ? rockGeometriesV5() : (SKIN3 || SKIN4) ? rockGeometriesV3() : rockGeometriesBase(); }",
+  ]],
+},
+// 5) models.js — rockGeometriesV5 (вставка перед export function rockGeometries)
+{
+  file: 'public/js/models.js',
+  desc: 'v5: rockGeometriesV5 — валуны-кристаллы, рудные корни, вулканические стены',
+  pairs: [[
+    "export function rockGeometries() { return SKIN5 ? rockGeometriesV5() : (SKIN3 || SKIN4) ? rockGeometriesV3() : rockGeometriesBase(); }",
+    "// ---- «Версия 5 — шедевр»: скалы с нуля. Индексация прежняя (4 валун, 5 железо, 6 золото,\n// 7 куст, 8 саженец, 9/10/11/12 рудные узлы). out.berries сохраняется — сбор ягод не ломается.\nfunction rockGeometriesV5() {\n  const base = rockGeometriesBase(), P = PALETTE;\n  const u = (col, r, x, y, z, sx, sy, sz, j) => { const g = new GB(1); g.dodec(r, col, x, y, z, sx, sy, sz, j); return g.build(); };\n  // 4 валун: кристалл-ядро + сплетение глыб с поддержками\n  let g = new GB(601);\n  g.oct(1.05, P.rock[0], 0, 0.75, 0, 0.9, 0.7, 0.9, 0.12, 1);\n  g.dodec(0.78, P.rock[1], 0.95, 0.5, 0.6, 1.1, 0.75, 1, 0.16, 0.5);\n  g.dodec(0.66, P.rock[2], -0.85, 0.4, -0.5, 1.05, 0.8, 1, 0.14, 0.7);\n  g.dodec(0.5, shade(P.rock[0], 0.9), -0.3, 0.25, 1.0, 1, 0.75, 1, 0.1, 0.9);\n  for (let i = 0; i < 5; i++) { const a = i / 5 * Math.PI * 2 + 0.3; g.dodec(0.22 + (i % 2) * 0.06, shade(P.rock[1], 0.95), Math.cos(a) * 1.6, 0.08, Math.sin(a) * 1.6, 1, 0.7, 1, 0.05, i); }\n  base[4] = { high: markShared(bakeMoss(g.build(), 0x70a040, 0.55)), low: base[4].low };\n  // 5 железо: обсидиан-ядро + ржавые жилки\n  g = new GB(602);\n  g.oct(1.1, P.rockDark, 0, 0.65, 0, 0.85, 0.75, 0.85, 0.14, 1);\n  g.dodec(0.8, P.rock[1], -0.8, 0.4, 0.45, 1.1, 0.75, 1, 0.12, 0.4);\n  g.dodec(0.6, P.rockDark, 0.75, 0.3, -0.6, 1, 0.75, 1, 0.1, 0.6);\n  for (let i = 0; i < 10; i++) { const a = i / 10 * Math.PI * 2; g.box(0.3, 0.22, 0.26, i % 2 ? P.ironVein : 0xe29a60, Math.cos(a) * 1.0, 0.5 + (i % 3) * 0.3, Math.sin(a) * 0.9, a, i * 0.6, 0.5); }\n  base[5] = { high: markShared(g.build()), low: base[5].low };\n  // 6 золото: тело с «золотой жилой» и зёрнами\n  g = new GB(603);\n  g.dodec(1.2, P.rock[0], 0, 0.7, 0, 1.15, 0.8, 1.05, 0.15, 1);\n  g.oct(0.62, P.rock[2], 0.9, 0.45, -0.5, 1.1, 0.75, 1, 0.12, 0.5);\n  for (let i = 0; i < 9; i++) { const a = i / 9 * Math.PI * 2; g.cyl(0.08, 0.1, 0.4 + (i % 2) * 0.15, 6, P.goldVein, Math.cos(a) * 0.9, 0.35 + (i % 3) * 0.35, Math.sin(a) * 0.85, Math.sin(a) * 0.7, 0, -Math.cos(a) * 0.7, 0.05); }\n  base[6] = { high: markShared(bakeMoss(g.build(), 0x6f9a38, 0.25)), low: base[6].low };\n  // 7 куст: переползанная куча с плавными шариками\n  g = new GB(604);\n  g.dodec(0.95, shade(P.oak[0], 0.95), 0, 0.5, 0, 1.1, 0.7, 1.1, 0.1, 0.4);\n  g.oct(0.7, P.oak[1], 0.65, 0.42, 0.35, 1, 0.8, 1, 0.08, 0.7);\n  g.oct(0.62, shade(P.oak[0], 0.88), -0.6, 0.4, -0.3, 1, 0.8, 1, 0.08, 0.9);\n  g.oct(0.45, P.oak[1], 0.1, 0.35, -0.8, 1, 0.75, 1, 0.06, 1.1);\n  const bushH = g.build();\n  g = new GB(605); g.dodec(1.0, shade(P.oak[0], 0.95), 0, 0.5, 0, 1.1, 0.7, 1.1, 0, 0);\n  base[7] = { high: markShared(bakeShade(bushH, 0, 1.25, 0.72, 1.14)), low: markShared(bakeShade(g.build(), 0, 1.25, 0.72, 1.14)) };\n  // 8 саженец: бледный колодец с порослью\n  g = new GB(606);\n  g.cyl(0.06, 0.09, 0.8, 6, P.trunk, 0, 0.4, 0);\n  g.oct(0.26, P.oak[1], 0.12, 0.78, 0, 0.4, 1.3, 0.4, 0);\n  g.oct(0.22, P.oak[0], -0.14, 0.9, 0.06, 0.4, 1.3, 0.4, 0);\n  g.cyl(0.4, 0.45, 0.1, 7, PALETTE.dirt, 0, 0.03, 0);\n  base[8] = { high: markShared(g.build()) };\n  // 9 изумруд: жёлоб руды со сверкающими призмами\n  g = new GB(607);\n  g.dodec(1.3, shade(P.rock[0], 0.9), 0, 0.6, 0, 1.2, 0.85, 1.1, 0.14, 1);\n  crystal(g, P.emeraldVein, 0x9fffd2, 0, 1.5, 0, 1.35, 0.26, 0.1, -0.1);\n  for (let i = 0; i < 8; i++) { const a = i / 8 * Math.PI * 2 + 0.15; g.cyl(0.13, 0.17, 0.5 + (i % 3) * 0.12, 6, i % 2 ? P.emeraldVein : 0x24b868, Math.cos(a) * 0.85, 0.9 + (i % 3) * 0.14, Math.sin(a) * 0.75, Math.sin(a) * 0.8, 0, -Math.cos(a) * 0.8, 0.04); }\n  base[9] = { high: markShared(bakeMoss(g.build(), 0x6f9a38, 0.15)), low: base[9].low };\n  // 10 алмаз: геодезия с гранеными шипами\n  g = new GB(608);\n  g.oct(1.0, P.rock[0], 0, 0.8, 0, 0.95, 0.8, 0.95, 0.12, 1);\n  crystal(g, P.diamondVein, 0xf4fdff, 0.05, 1.7, 0, 1.55, 0.3, -0.08, 0.12);\n  for (let i = 0; i < 7; i++) { const a = i / 7 * Math.PI * 2, t = 0.5 + (i % 2) * 0.22; g.cone(0.16 + (i % 3) * 0.04, 0.6 + (i % 3) * 0.22, 6, i % 2 ? P.diamondVein : 0xbff4fb, Math.cos(a) * 0.75, 1.0 + t * 0.5, Math.sin(a) * 0.65, Math.sin(a) * t, 0, -Math.cos(a) * t, 0.04); }\n  base[10] = { high: markShared(bakeMoss(g.build(), 0x6f9a38, 0.12)), low: base[10].low };\n  // 11 обсидиан: вулканическая стена с подсвечивающими шипами\n  g = new GB(609);\n  g.box(2.4, 2.2, 1.6, 0x241b2e, 0, 1.1, 0);\n  g.box(2.2, 0.5, 1.4, 0x352845, 0, 0.4, 0.05, 0, 0.2, 0);\n  crystal(g, P.obsidianVein, 0xc9a4ff, 0, 1.7, 0, 1.5, 0.26, 0.08, -0.06);\n  for (let i = 0; i < 8; i++) { const a = i / 8 * Math.PI * 2; g.cone(0.2, 0.85, 6, i % 2 ? P.obsidianVein : 0x3b1f5e, Math.cos(a) * 0.8, 1.0 + (i % 3) * 0.15, Math.sin(a) * 0.7, Math.sin(a) * 0.5, 0, -Math.cos(a) * 0.5, 0.05); }\n  base[11] = { high: markShared(g.build()), low: base[11].low };\n  // 12 рудный узел: плит-стела с рубиновым ядром и гранеными кристаллами\n  g = new GB(610);\n  g.box(2.5, 3.0, 1.7, shade(P.rock[0], 0.9), 0, 1.5, 0);\n  g.box(2.3, 0.4, 1.5, shade(P.rock[1], 0.94), 0, 0.35, 0.05, 0, 0.15, 0);\n  for (let i = 0; i < 7; i++) { const a = i / 7 * Math.PI * 2 + 0.2; g.cone(0.18 + (i % 2) * 0.05, 0.8 + (i % 3) * 0.22, 6, i % 2 ? P.goldVein : P.ironVein, Math.cos(a) * 0.9, 1.2 + (i % 3) * 0.2, Math.sin(a) * 0.8, Math.sin(a) * 0.6, 0, -Math.cos(a) * 0.6, 0.05); }\n  g.oct(0.34, 0xff3b5c, 0, 2.5, 0, 0.3, 1.4, 0.3, 0.08);\n  base[12] = { high: markShared(g.build()), low: base[12].low };\n  return base;\n}\n\nexport function rockGeometries() { return SKIN5 ? rockGeometriesV5() : (SKIN3 || SKIN4) ? rockGeometriesV3() : rockGeometriesBase(); }",
+  ]],
+},
+// 6) models.js — портал/шахта V5
+{
+  file: 'public/js/models.js',
+  desc: 'v5: арочный портал с каменным обрамлением и светящейся врат-лентой',
+  pairs: [[
+    "  } else {\n    // «Версия 3»: арочный оголовок с двускатной крышей, вывеской руды и фонарями",
+    "  } else if (SKIN5) {\n    // «Версия 5»: монументальная арка — обрамление из тёмного камня, перекладина, руда-подсветка\n    g.cyl(0.3, 0.42, H + 2.2, 8, 0x4a3a33, -HW - 0.18, (H + 2.2) / 2, 0.1, 0, 0, 0.04);\n    g.cyl(0.3, 0.42, H + 2.2, 8, 0x4a3a33, HW + 0.18, (H + 2.2) / 2, 0.1, 0, 0, 0.04);\n    g.box(HW * 2 + 2.4, 0.42, 0.5, 0x4a3a33, 0, H + 2.0, 0.1);\n    g.box(HW * 2 + 2.5, 0.16, 2.1, 0x3a2d26, 0, H + 2.3, 0.45);\n    g.box(HW * 2 + 2.5, 0.16, 2.1, 0x5c463b, 0, H + 2.58, 0.35, 0.62, 0, 0);\n    g.box(2.3, 0.6, 0.16, oreCol, 0, H + 1.7, -0.35);\n    g.oct(0.26, oreCol2, 0, H + 1.7, -0.5, 0, 0, 0, 1, 1, 0.4);\n    g.oct(0.16, oreCol, 0.28, H + 1.84, -0.46, 0, 0.5, 0, 1, 1, 0.3);\n    g.box(0.16, H, 0.05, 0x5a4636, -HW - 0.16, H / 2 + 0.2, 0.16);\n    g.box(0.16, H, 0.05, 0x5a4636, HW + 0.16, H / 2 + 0.2, 0.16);\n  } else if (SKIN3 || SKIN4) {\n    // «Версия 3/4»: арочный оголовок с двускатной крышей, вывеской руды и фонарями",
+  ]],
+},
+// 7) models.js — террикон/друза V5
+{
+  file: 'public/js/models.js',
+  desc: 'v5: террикон-друза с гранеными рудоносными кристаллами',
+  pairs: [[
+    "  if (SKIN3 || SKIN4) {\n    // «Версия 3/4»: террикончики отвалов и друза руды, подсвечивающая вход",
+    "  if (SKIN5) {\n    // «Версия 5»: террикон-друза — уступы руды и граненые кристаллы входа\n    g.dodec(1.55, shade(P.rock[1], 0.88), -(HW + 3.7), 0.45, 1.9 + r(), 1.3, 0.75, 1.1, 0.12, r() * 3);\n    g.dodec(1.15, shade(P.rock[0], 0.9), HW + 3.9, 0.36, 2.3 + r(), 1.15, 0.7, 1.05, 0.1, r() * 3);\n    g.dodec(0.85, shade(P.rock[2], 0.94), -(HW + 2.8), 0.28, -2.1, 1.15, 0.65, 1, 0.08, r() * 3);\n    for (let i = 0; i < 6; i++) {\n      const a = i / 6 * Math.PI * 2 + r();\n      crystal(g, oreCol, oreCol2, Math.cos(a) * (HW + 1.0), 0.55 + (i % 3) * 0.28, 1.4 + Math.sin(a) * 0.5, 0.55 + (i % 2) * 0.3, 0.14 + (i % 2) * 0.04, Math.sin(a) * 0.45, -Math.cos(a) * 0.45);\n    }\n  } else if (SKIN3 || SKIN4) {\n    // «Версия 3/4»: террикончики отвалов и друза руды, подсвечивающая вход",
+  ]],
+},
+// 8) models.js — Сердце V5
+{
+  file: 'public/js/models.js',
+  desc: 'v5: Сердце — сияющий шестигранный кристалл с кольцом ореола',
+  pairs: [[
+    "  if (SKIN3 || SKIN4) {\n    // «Версия 3/4»: гранёный кристалл — восьмиугольный пояс, второе кольцо выше, остриё выше",
+    "  if (SKIN5) {\n    // «Версия 5»: сияющий шестигранный кристалл — пояс, ореол, остриё и подножный диск\n    const pts = [];\n    const top = new THREE.Vector3(0, 3.0, 0), bot = new THREE.Vector3(0, -1.8, 0);\n    const ring = [], ring2 = [];\n    for (let i = 0; i < 6; i++) { const a = i / 6 * Math.PI * 2; ring.push(new THREE.Vector3(Math.cos(a) * 1.15, 0, Math.sin(a) * 1.15)); ring2.push(new THREE.Vector3(Math.cos(a + 0.5) * 0.78, 1.4, Math.sin(a + 0.5) * 0.78)); }\n    const tri = (a, b, c) => pts.push(a.x, a.y, a.z, b.x, b.y, b.z, c.x, c.y, c.z);\n    for (let i = 0; i < 6; i++) {\n      const a = ring[i], b = ring[(i + 1) % 6], c = ring2[i], d = ring2[(i + 1) % 6];\n      tri(a, c, b); tri(b, c, d);\n      tri(c, top, d);\n      tri(bot, a, b);\n    }\n    for (let i = 0; i < 6; i++) { const a = i / 6 * Math.PI * 2; const o = new THREE.Vector3(Math.cos(a) * 2.15, 0.9, Math.sin(a) * 2.15), o2 = new THREE.Vector3(Math.cos(a) * 2.15, -0.35, Math.sin(a) * 2.15);\n      tri(o, o2, new THREE.Vector3(Math.cos(a + 0.5) * 0.95, 1.5, Math.sin(a + 0.5) * 0.95));\n      tri(o, new THREE.Vector3(Math.cos(a) * 0.6, -0.1, Math.sin(a) * 0.6), o2);\n    }\n    for (let i = 0; i < 6; i++) { const a = i / 6 * Math.PI * 2, s = new THREE.Vector3(Math.cos(a) * 1.5, -1.75, Math.sin(a) * 1.5);\n      tri(s, new THREE.Vector3(Math.cos(a + 0.52) * 0.55, -1.75, Math.sin(a + 0.52) * 0.55), new THREE.Vector3(Math.cos(a + 1.04) * 1.5, -1.75, Math.sin(a + 1.04) * 1.5)); }\n    const g5 = new THREE.BufferGeometry();\n    g5.setAttribute('position', new THREE.Float32BufferAttribute(pts, 3));\n    g5.computeVertexNormals();\n    return g5;\n  } else if (SKIN3 || SKIN4) {\n    // «Версия 3/4»: гранёный кристалл — восьмиугольный пояс, второе кольцо выше, остриё выше",
+  ]],
+},
+// 9) models.js — одежда юнитов V5
+{
+  file: 'public/js/models.js',
+  desc: 'v5: одежда юнитов — веерная тётьма, наплечник, кожаная перевязь, плащ',
+  pairs: [[
+    "    low.box(0.16, 0.62, 0.17, shirt, -0.33, 1.15, 0);\n    low.box(0.16, 0.62, 0.17, shirt, 0.33, 1.15, 0);\n    if (SKIN4) {\n      // «Версия 4»: слоёная одежда поверх базовой фигуры (анимация не задета — те же группы)\n      body.box(0.54, 0.16, 0.34, dark, 0, 1.03, 0);                       // кайма туники\n      body.box(0.07, 0.62, 0.03, 0x4a3220, 0.1, 1.2, 0.17, 0.3, 0, 0.12);  // перевязь через грудь\n      body.box(0.08, 0.1, 0.05, 0xd9a520, 0.18, 1.02, 0.16);              // пряжка на перевязи\n      body.box(0.16, 0.09, 0.32, dark, -0.25, 1.5, 0);                    // наплечники\n      body.box(0.16, 0.09, 0.32, dark, 0.25, 1.5, 0);\n      body.box(0.13, 0.15, 0.07, 0x6b4a2a, -0.2, 0.95, 0.18);             // сумка на поясе\n      body.box(0.36, 0.08, 0.05, HAIR[hairIdx], 0, 1.88, 0.15);           // чёлка\n      body.box(0.46, 0.3, 0.06, shade(shirt, 0.55), 0, 1.28, -0.19);      // складка плаща сзади\n      arm.box(0.17, 0.07, 0.18, dark, 0, -0.35, 0);                       // манжеты\n      leg.box(0.22, 0.14, 0.24, shade(BOOTS, 1.25), 0, -0.52, 0.01);      // верх сапога\n      leg.box(0.23, 0.06, 0.31, 0x2e2620, 0, -0.81, 0.03);                // подошва\n    }\n    return { body: body.build(), leg: leg.build(), arm: arm.build(), low: low.build() };",
+    "    low.box(0.16, 0.62, 0.17, shirt, -0.33, 1.15, 0);\n    low.box(0.16, 0.62, 0.17, shirt, 0.33, 1.15, 0);\n    if (SKIN5) {\n      // «Версия 5»: новаторская одежда — веерообразные рукава, чёткие наплечники,\n      // кожаная перевязь, кайма, сумка, чёлка, капюшон-плащ\n      body.box(0.55, 0.14, 0.35, dark, 0, 1.02, 0);                      // кайма ворота\n      body.box(0.08, 0.55, 0.025, 0x5a3d24, 0.1, 1.18, 0.18, 0.3, 0, 0.1); // перевязь\n      body.box(0.07, 0.09, 0.05, 0xe8b83a, 0.18, 1.15, 0.17);            // пряжка\n      body.box(0.18, 0.1, 0.34, dark, -0.26, 1.52, 0, 0, 0, 0.3);        // наплечник\n      body.box(0.18, 0.1, 0.34, dark, 0.26, 1.52, 0, 0, 0, -0.3);\n      body.box(0.14, 0.17, 0.08, 0x6b4a2a, -0.21, 0.95, 0.2);            // сумка\n      body.box(0.38, 0.07, 0.05, HAIR[hairIdx], 0, 1.9, 0.14);           // чёлка\n      body.box(0.48, 0.32, 0.07, shade(shirt, 0.5), 0, 1.3, -0.2);       // плащ-капелюш\n      arm.box(0.19, 0.08, 0.19, dark, 0, -0.32, 0);                      // манжеты\n      leg.box(0.23, 0.15, 0.25, shade(BOOTS, 1.22), 0, -0.5, 0.01);      // верх сапога\n      leg.box(0.24, 0.06, 0.32, 0x2c241d, 0, -0.79, 0.03);               // подошва\n    }\n    return { body: body.build(), leg: leg.build(), arm: arm.build(), low: low.build() };",
+  ]],
+},
+// 10) scene.js — SKIN5-палитра
+{
+  file: 'public/js/scene.js',
+  desc: 'v5: палитра — жирная насыщенная природа, горные зелени и снег',
+  pairs: [[
+    "if (SKIN4) Object.assign(PALETTE, {",
+    "// ---- «Версия 5 — шедевр»: жирная насыщенная палитра — жизненные зелени, горный снег ----\nexport const SKIN5 = (() => { try { return localStorage.getItem('uiSkin') === 'v5'; } catch (e) { return false; } })();\nif (SKIN5) Object.assign(PALETTE, {\n  skyTop: 0x2c5fae, skyHorizon: 0xf0c8a0, fog: 0xd8cfc8,\n  hemiSky: 0xd2e6f8, hemiGround: 0x4d6b38,\n  grass: [0x6caa3c, 0x5e9f33, 0x7ac048, 0x5fa32c],\n  grassDark: [0x3e6e28, 0x4a7c2e, 0x35631f],\n  sand: 0xdfc898, dirt: 0x8a6a42, rock: [0x8e9086, 0x7b7b72, 0x9a988c],\n  water: 0x2a8fa8, waterDeep: 0x08486e,\n});\nif (SKIN4) Object.assign(PALETTE, {",
+  ]],
+},
+// 11) scene.js — экспозиция/свет
+{
+  file: 'public/js/scene.js',
+  desc: 'v5: экспозиция и освещение — яркое солнце, глубокое заполнение',
+  pairs: [[
+    "renderer.toneMappingExposure = SKIN4 ? 1.03 : SKIN3 ? 1.1 : SKIN2 ? 1.06 : 1.0;   // v4 — контраст; v3 — ярче",
+    "renderer.toneMappingExposure = SKIN5 ? 1.08 : SKIN4 ? 1.03 : SKIN3 ? 1.1 : SKIN2 ? 1.06 : 1.0;   // v5 — богатство; v4 — контраст; v3 — ярче",
+  ]],
+},
+// 12) scene.js — вода + солнце + bloom
+{
+  file: 'public/js/scene.js',
+  desc: 'v5: вода — кирпичные волны с шипением, тёплое солнце, bloom',
+  pairs: [
+    ["sunC: { value: new THREE.Color(SKIN4 ? 0xffdfae : SKIN3 ? 0xffe2b4 : 0xffd9a0) },",
+     "sunC: { value: new THREE.Color(SKIN5 ? 0xffd9b0 : SKIN4 ? 0xffdfae : SKIN3 ? 0xffe2b4 : 0xffd9a0) },"],
+    ["const hemi = this.hemi = new THREE.HemisphereLight(SKIN4 ? 0xc9dcf5 : SKIN3 ? 0xd2e2ff : SKIN2 ? 0xd8e6ff : 0xc8e2ff, SKIN4 ? 0x5e7a44 : SKIN3 ? 0x6a8f45 : SKIN2 ? 0x7a9a52 : 0x86784f, SKIN4 ? 1.05 : SKIN3 ? 1.18 : SKIN2 ? 1.12 : 1.0);",
+     "const hemi = this.hemi = new THREE.HemisphereLight(SKIN5 ? 0xd6e8fa : SKIN4 ? 0xc9dcf5 : SKIN3 ? 0xd2e2ff : SKIN2 ? 0xd8e6ff : 0xc8e2ff, SKIN5 ? 0x47602c : SKIN4 ? 0x5e7a44 : SKIN3 ? 0x6a8f45 : SKIN2 ? 0x7a9a52 : 0x86784f, SKIN5 ? 1.12 : SKIN4 ? 1.05 : SKIN3 ? 1.18 : SKIN2 ? 1.12 : 1.0);"],
+    ["const amb = new THREE.AmbientLight(SKIN4 ? 0xc9d4ea : SKIN3 ? 0xcfe0ff : SKIN2 ? 0xcfd8ff : 0xbfd4ff, SKIN4 ? 0.14 : SKIN3 ? 0.18 : SKIN2 ? 0.16 : 0.12);",
+     "const amb = new THREE.AmbientLight(SKIN5 ? 0xd0daf0 : SKIN4 ? 0xc9d4ea : SKIN3 ? 0xcfe0ff : SKIN2 ? 0xcfd8ff : 0xbfd4ff, SKIN5 ? 0.16 : SKIN4 ? 0.14 : SKIN3 ? 0.18 : SKIN2 ? 0.16 : 0.12);"],
+    ["const sun = this.sun = new THREE.DirectionalLight(SKIN4 ? 0xfff1dd : SKIN3 ? 0xfff6e2 : SKIN2 ? 0xfff3da : 0xffe2b4, SKIN4 ? 3.0 : SKIN3 ? 3.2 : SKIN2 ? 3.1 : 2.95);",
+     "const sun = this.sun = new THREE.DirectionalLight(SKIN5 ? 0xfff0d0 : SKIN4 ? 0xfff1dd : SKIN3 ? 0xfff6e2 : SKIN2 ? 0xfff3da : 0xffe2b4, SKIN5 ? 3.15 : SKIN4 ? 3.0 : SKIN3 ? 3.2 : SKIN2 ? 3.1 : 2.95);"],
+    ["cShallow: { value: new THREE.Color(SKIN4 ? 0x39b8b0 : SKIN3 ? 0x53e8d6 : SKIN2 ? 0x49e0d2 : 0x4fd6d2) }, cDeep: { value: new THREE.Color(SKIN4 ? 0x0c4f7e : SKIN3 ? 0x0a5488 : SKIN2 ? 0x0d5a94 : 0x13608f) },",
+     "cShallow: { value: new THREE.Color(SKIN5 ? 0x2aa6b8 : SKIN4 ? 0x39b8b0 : SKIN3 ? 0x53e8d6 : SKIN2 ? 0x49e0d2 : 0x4fd6d2) }, cDeep: { value: new THREE.Color(SKIN5 ? 0x06405f : SKIN4 ? 0x0c4f7e : SKIN3 ? 0x0a5488 : SKIN2 ? 0x0d5a94 : 0x13608f) },"],
+    ["cSky: { value: new THREE.Color(SKIN4 ? 0xd8e6e0 : SKIN3 ? 0xdaf2f0 : SKIN2 ? 0xd2ecf2 : 0xbfe0f2) }, cSun: { value: new THREE.Color(SKIN4 ? 0xfff2d8 : SKIN3 ? 0xfff8e8 : SKIN2 ? 0xfff4dc : 0xfff1d6) }, cFoam: { value: new THREE.Color(SKIN4 ? 0xf6fbfa : SKIN3 ? 0xfaffff : SKIN2 ? 0xf8feff : 0xf4fbff) },",
+     "cSky: { value: new THREE.Color(SKIN5 ? 0xcfeeea : SKIN4 ? 0xd8e6e0 : SKIN3 ? 0xdaf2f0 : SKIN2 ? 0xd2ecf2 : 0xbfe0f2) }, cSun: { value: new THREE.Color(SKIN5 ? 0xfff0d4 : SKIN4 ? 0xfff2d8 : SKIN3 ? 0xfff8e8 : SKIN2 ? 0xfff4dc : 0xfff1d6) }, cFoam: { value: new THREE.Color(SKIN5 ? 0xf2f8fa : SKIN4 ? 0xf6fbfa : SKIN3 ? 0xfaffff : SKIN2 ? 0xf8feff : 0xf4fbff) },"],
+    ["wp.y += sin(wp.x * 0.05 + uTime * 0.9) * ((SKIN3 || SKIN4) ? 0.19 : 0.16) + cos(wp.z * 0.06 + uTime * 0.7) * ((SKIN3 || SKIN4) ? 0.16 : 0.14);",
+     "wp.y += sin(wp.x * 0.05 + uTime * 0.9) * ((SKIN5 || SKIN3 || SKIN4) ? 0.21 : 0.16) + cos(wp.z * 0.06 + uTime * 0.7) * ((SKIN5 || SKIN3 || SKIN4) ? 0.18 : 0.14);"],
+    ["vec3 n = normalize(vec3(-g.x * ((SKIN3 || SKIN4) ? 0.095 : 0.07), 1.0, -g.y * ((SKIN3 || SKIN4) ? 0.095 : 0.07)));",
+     "vec3 n = normalize(vec3(-g.x * ((SKIN5 || SKIN3 || SKIN4) ? 0.115 : 0.07), 1.0, -g.y * ((SKIN5 || SKIN3 || SKIN4) ? 0.115 : 0.07)));"],
+    ["if (this.bloom) { this.bloom.strength = A.bloom + (N.bloom - A.bloom) * n; if (SKIN4) this.bloom.strength *= 1.15; else if (SKIN3) this.bloom.strength *= 1.28; }",
+     "if (this.bloom) { this.bloom.strength = A.bloom + (N.bloom - A.bloom) * n; if (SKIN5) this.bloom.strength *= 1.35; else if (SKIN4) this.bloom.strength *= 1.15; else if (SKIN3) this.bloom.strength *= 1.28; }"],
+  ],
+},
+// 12b) thumbs.js — константа SKIN5
+{
+  file: 'public/js/thumbs.js',
+  desc: 'v5: константа стиля thumbs',
+  pairs: [[
+    "const SKIN4 = (() => { try { return localStorage.getItem('uiSkin') === 'v4'; } catch (e) { return false; } })();",
+    "const SKIN4 = (() => { try { return localStorage.getItem('uiSkin') === 'v4'; } catch (e) { return false; } })();\n// «Версия 5 — шедевр»: абсолютно новые модели — кэш отдельный\nconst SKIN5 = (() => { try { return localStorage.getItem('uiSkin') === 'v5'; } catch (e) { return false; } })();",
+  ]],
+},
+// 13) thumbs.js — сигнатура кэша
+{
+  file: 'public/js/thumbs.js',
+  desc: 'v5: кэш превью отдельный (сигнатура v3-v5)',
+  pairs: [[
+    "  return 'v3' + (SKIN2 ? '-v2' : SKIN3 ? '-v3' : SKIN4 ? '-v4' : '') + '|' + Object.keys(ITEMS).sort().join(',') + '|' + Object.keys(BUILDINGS).sort().join(',') + '|' + Object.keys(CARRIAGES).sort().join(',') + '|' + JSON.stringify(MAT_COLOR);",
+    "  return 'v3' + (SKIN2 ? '-v2' : SKIN3 ? '-v3' : SKIN4 ? '-v4' : SKIN5 ? '-v5' : '') + '|' + Object.keys(ITEMS).sort().join(',') + '|' + Object.keys(BUILDINGS).sort().join(',') + '|' + Object.keys(CARRIAGES).sort().join(',') + '|' + JSON.stringify(MAT_COLOR);",
+  ]],
+},
+// 14) icons.js — новые иконки V5
+{
+  file: 'public/js/icons.js',
+  desc: 'v5: новые иконки — идеиённые овалы с тиснением',
+  pairs: [[
+    "if (SKIN3 || SKIN4) Object.assign(ICONS, {",
+    "// «Версия 5 — шедевр»: новые иконки — идеиённые овалы, мягкие контуры, тиснение\nexport const SKIN5 = (() => { try { return localStorage.getItem('uiSkin') === 'v5'; } catch (e) { return false; } })();\nif (SKIN5) Object.assign(ICONS, {\n  squad: S('<path d=\"M4.5 8.2a6.2 4.8 0 1 1 12.4 3.4c-.7 1-1.7 1.7-3 2.2-1.3-.5-2.2-1.4-2.7-2.6h-1.4c-.5 1.2-1.4 2.1-2.7 2.6-1.3-.5-2.3-1.2-3-2.2z\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.6\" stroke-linejoin=\"round\"/><path d=\"M14.4 4.6c.5 1.2 1.2 2 2.2 2.4-.2 1.6-1.1 3-2.6 3.9\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.5\" stroke-linecap=\"round\" opacity=\".8\"/>'),\n  heart: S('<path d=\"M12 20.5s-7.4-4.4-7.4-9.4c0-2.7 2.1-4.7 4.7-4.7 1.7 0 2.8.9 2.7 2.3 0 1.5-1 2.4-2.7 3.7 1.7-1.3 2.7-2.2 2.7-3.7 0-1.4 1-2.3 2.7-2.3 2.6 0 4.7 2 4.7 4.7 0 5-7.4 9.4-7.4 9.4z\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.6\" stroke-linejoin=\"round\"/>'),\n  build: S('<path d=\"M5 20.5V10.6l7-4.4 7 4.4v9.9\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.6\" stroke-linejoin=\"round\"/><path d=\"M5 20.5h14M9.2 20.5v-6.2M14.8 20.5v-6.2M12 14.3v6.2\" stroke=\"currentColor\" stroke-width=\"1.2\" opacity=\".7\"/><path d=\"M10.2 6.2v-2.4M13.8 6.2v-2.4\" stroke=\"currentColor\" stroke-width=\"1.5\" stroke-linecap=\"round\"/>'),\n  craft: S('<path d=\"M6.8 7.4c-.8 3-2.3 4.6-5.2 5.2l3.6 3.9c2.9.6 4.5 2.2 5.1 5.2l3.6-2.3c2.9-1.8 4.4-4.4 4.4-7.4 0-3.4-2.1-6.3-5.4-7.4l-3.6 2.7c-.6-3-2.2-4.8-5.2-5.4z\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.6\" stroke-linejoin=\"round\"/><circle cx=\"15.4\" cy=\"17\" r=\"1.5\" fill=\"currentColor\" opacity=\".75\"/>'),\n  coins: S('<ellipse cx=\"12\" cy=\"6.6\" rx=\"6.4\" ry=\"2.4\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.6\"/><path d=\"M5.6 6.6v5.3c0 1.3 2.9 2.4 6.4 2.4s6.4-1.1 6.4-2.4V6.6\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.6\"/><path d=\"M5.6 11.9V17c0 1.3 2.9 2.4 6.4 2.4s6.4-1.1 6.4-2.4v-5.1\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.5\" opacity=\".8\"/><circle cx=\"12\" cy=\"11.9\" r=\"1.1\" fill=\"currentColor\" opacity=\".7\"/>'),\n  gear: S('<path d=\"M12 3.2v3.1M12 17.7v3.1M3.2 12h3.1M17.7 12h3.1M6.1 6.1l2.2 2.2M15.7 15.7l2.2 2.2M17.9 6.1l-2.2 2.2M8.3 15.7l-2.2 2.2\" stroke=\"currentColor\" stroke-width=\"1.6\" stroke-linecap=\"round\"/><path d=\"M12 9.6a2.4 2.4 0 1 0 0 4.8 2.4 2.4 0 0 0 0-4.8z\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.5\"/>'),\n  chat: S('<path d=\"M4.5 6.4A2.4 2.4 0 0 1 6.9 4h10.2A2.4 2.4 0 0 1 19.5 6.4v6.9a2.4 2.4 0 0 1-2.4 2.4H10.4L6 19.6v-3.3h1.5A2.4 2.4 0 0 1 4.5 13.3z\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.6\" stroke-linejoin=\"round\"/><circle cx=\"9\" cy=\"10.2\" r=\"0.9\" fill=\"currentColor\"/><circle cx=\"12\" cy=\"10.2\" r=\"0.9\" fill=\"currentColor\"/><circle cx=\"15\" cy=\"10.2\" r=\"0.9\" fill=\"currentColor\"/>'),\n  online: S('<circle cx=\"9\" cy=\"8\" r=\"3\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.6\"/><path d=\"M3.5 19.2c0-3.1 2.4-5.1 5.5-5.1s5.5 2 5.5 5.1\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.6\" stroke-linecap=\"round\"/><circle cx=\"17\" cy=\"9.4\" r=\"2\" fill=\"currentColor\" opacity=\".8\"/><path d=\"M16.4 13.8c2.4.2 4.1 1.6 4.1 4.2\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.5\" stroke-linecap=\"round\" opacity=\".75\"/>'),\n  trade: S('<path d=\"M3.8 12h16.4M12 3.8v16.4M6 7.4l-2.2 5 3.2 1.4 2.2-5M18 7.4l2.2 5-3.2 1.4-2.2-5\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.5\" stroke-linejoin=\"round\"/><circle cx=\"5.2\" cy=\"14.6\" r=\"1.6\" fill=\"currentColor\" opacity=\".8\"/><circle cx=\"18.8\" cy=\"14.6\" r=\"1.6\" fill=\"currentColor\" opacity=\".8\"/>'),\n  trophy: S('<path d=\"M7.5 4h9v5.2a4.5 4.5 0 0 1-9 0z\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.6\" stroke-linejoin=\"round\"/><path d=\"M7.5 5.6H4.6A3.6 3.6 0 0 0 8 9.2M16.5 5.6h2.9a3.6 3.6 0 0 1-3.9 3.6M12 11.6v3.2M8.6 20.2h6.8l-.8-2.7h-5.2z\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.6\" stroke-linejoin=\"round\"/><path d=\"M12 11.6l-2 2.4 2 2.4 2-2.4z\" fill=\"currentColor\" opacity=\".5\"/>'),\n  units: S('<path d=\"M12 2.8l7.2 2.6v5.3c0 5.1-3.2 8.7-7.2 10.1-4-1.4-7.2-5-7.2-10.1V5.4z\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.7\" stroke-linejoin=\"round\"/><path d=\"M12 6.4l3.8 1.6v3.1c0 3-1.7 5.1-3.8 6.2-2.1-1.1-3.8-3.2-3.8-6.2v-3.1z\" fill=\"currentColor\" opacity=\".3\"/><path d=\"M12 2.8v3.6\" stroke=\"currentColor\" stroke-width=\"1.4\" opacity=\".7\"/>'),\n});\nif (SKIN3 || SKIN4) Object.assign(ICONS, {",
+  ]],
+},
+// 16) hud.js — пункт выбора оформления
+{
+  file: 'public/js/hud.js',
+  desc: 'v5: пункт «Версия 5 — шедевр» в выборе оформления',
+  pairs: [[
+    "${[['classic', 'Классика (оригинал)'], ['v2', 'Версия 2 — новый стиль'], ['v3', 'Версия 3 — новые модели и интерфейс'], ['v4', 'Версия 4 — реализм']].map(([v, n]) => `<option value=\"${v}\"${(function () { try { const s = localStorage.getItem('uiSkin'); return (s === 'v2' || s === 'v3' || s === 'v4') ? s : 'classic'; } catch (e) { return 'classic'; } })() === v ? ' selected' : ''}>${n}</option>`).join('')}",
+    "${[['classic', 'Классика (оригинал)'], ['v2', 'Версия 2 — новый стиль'], ['v3', 'Версия 3 — новые модели и интерфейс'], ['v4', 'Версия 4 — реализм'], ['v5', 'Версия 5 — шедевр']].map(([v, n]) => `<option value=\"${v}\"${(function () { try { const s = localStorage.getItem('uiSkin'); return (s === 'v2' || s === 'v3' || s === 'v4' || s === 'v5') ? s : 'classic'; } catch (e) { return 'classic'; } })() === v ? ' selected' : ''}>${n}</option>`).join('')}",
+  ]],
+},
+// 17) hud.js — тоггл CSS
+{
+  file: 'public/js/hud.js',
+  desc: 'v5: тоггл cssV4/cssV5',
+  pairs: [[
+    "        const l4 = document.getElementById('cssV4'); if (l4) l4.disabled = el.value !== 'v4';",
+    "        const l4 = document.getElementById('cssV4'); if (l4) l4.disabled = el.value !== 'v4';\n        const l5 = document.getElementById('cssV5'); if (l5) l5.disabled = el.value !== 'v5';",
+  ]],
+},
+// 18) hud.js — toast
+{
+  file: 'public/js/hud.js',
+  desc: 'v5: toast-имя',
+  pairs: [[
+    "this.toast(el.value === 'classic' ? 'Классическое оформление: интерфейс обновился; мир станет прежним после перезагрузки страницы (F5)' : 'Оформление «' + (el.value === 'v4' ? 'Версия 4' : el.value === 'v3' ? 'Версия 3' : 'Версия 2') + '»: интерфейс обновился; мир станет новым после перезагрузки страницы (F5)', 'info');",
+    "this.toast(el.value === 'classic' ? 'Классическое оформление: интерфейс обновился; мир станет прежним после перезагрузки страницы (F5)' : 'Оформление «' + (el.value === 'v5' ? 'Версия 5' : el.value === 'v4' ? 'Версия 4' : el.value === 'v3' ? 'Версия 3' : 'Версия 2') + '»: интерфейс обновился; мир станет новым после перезагрузки страницы (F5)', 'info');",
+  ]],
+},
+// 19) index.html — link cssV5
+{
+  file: 'public/index.html',
+  desc: 'v5: стиль интерфейса (cssV5) + загрузчик',
+  pairs: [[
+    "<link rel=\"stylesheet\" href=\"/css/v4.css\" id=\"cssV4\" disabled>\n<script>try { var sk = localStorage.getItem('uiSkin'); if (sk === 'v2') document.getElementById('cssV2').disabled = false; if (sk === 'v3' || sk === 'v4') { document.getElementById('cssV3').disabled = false; if (sk === 'v4') document.getElementById('cssV4').disabled = false; } } catch (e) { /* нет localStorage */ }</script>",
+    "<link rel=\"stylesheet\" href=\"/css/v4.css\" id=\"cssV4\" disabled>\n<link rel=\"stylesheet\" href=\"/css/v5.css\" id=\"cssV5\" disabled>\n<script>try { var sk = localStorage.getItem('uiSkin'); if (sk === 'v2') document.getElementById('cssV2').disabled = false; if (sk === 'v3' || sk === 'v4' || sk === 'v5') { document.getElementById('cssV3').disabled = false; if (sk === 'v4') document.getElementById('cssV4').disabled = false; if (sk === 'v5') document.getElementById('cssV5').disabled = false; } } catch (e) { /* нет localStorage */ }</script>",
+  ]],
+},
 ];
 
 // Применяет все патчи; возвращает список фактически применённых описаний.

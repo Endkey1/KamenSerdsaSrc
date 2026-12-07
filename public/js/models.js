@@ -13,6 +13,8 @@ const SKIN2 = (() => { try { return localStorage.getItem('uiSkin') === 'v2'; } c
 const SKIN3 = (() => { try { return localStorage.getItem('uiSkin') === 'v3'; } catch (e) { return false; } })();
 // «Версия 4» (uiSkin=v4): реализм — наследует модели v3, добавляет одежду юнитов и глубже отделку.
 const SKIN4 = (() => { try { return localStorage.getItem('uiSkin') === 'v4'; } catch (e) { return false; } })();
+// «Версия 5 — шедевр»: абсолютно новые модели (ивент-оформление не тронуты)
+const SKIN5 = (() => { try { return localStorage.getItem('uiSkin') === 'v5'; } catch (e) { return false; } })();
 import { MINE_LEN, MINE_HALF_W, MINE_MOUND_R, BRIDGE_HALF_W, mulberry32 } from '../shared/terrain.js';
 import { MOUND, moundFront } from '../shared/mine.js';
 import { enhance } from './look.js';
@@ -255,6 +257,7 @@ export function treeGeometries() {
   g = new GB(42); g.cyl(0.55, 0.8, 4.6, 6, P.ancientTrunk, 0, 2.3, 0); g.ico(3.1, ac[0], 0, 7, 0, 1.2, 0.8, 1.2, 0.2, 1);
   out[3] = { high: markShared(bakeShade(ancH, 0, 9.8, 0.55, 1.14)), low: markShared(bakeShade(g.build(), 0, 9.8, 0.55, 1.14)) };
   if (SKIN3 || SKIN4) return treeGeometriesV3();
+  if (SKIN5) return treeGeometriesV5();
   return out;
 }
 
@@ -338,6 +341,63 @@ function treeGeometriesV3() {
   out[3] = { high: markShared(bakeShade(ancH3, 0, 10.6, 0.5, 1.16)), low: markShared(bakeShade(g.build(), 0, 9.2, 0.55, 1.12)) };
   return out;
 }
+// ---- «Версия 5 — шедевр»: деревья с нуля.
+// Формат { high, low } и индексы прежние (0 дуб, 1 сосна, 2 берёза, 3 исполин).
+// Кроны: перекошенные кристаллоидные «капели» (ico det 1), для дуба/берёзы — завязи,
+// сосна — 9-гранные рожки со шпинделями, исполин — раскидистые веерные ветки.
+function treeGeometriesV5() {
+  const P = PALETTE, out = {};
+  // дуб: перекошенный ствол, горизонтальные завязи-ветки, 7 капель кроны
+  let g = new GB(511);
+  g.cyl(0.27, 0.46, 2.6, 8, P.trunk, 0, 1.3, 0, 0.1, 0.15, 0, 0.05);
+  for (let i = 0; i < 5; i++) { const a = i / 5 * Math.PI * 2 + 0.5, la = a * 0.8;
+    g.cyl(0.16, 0.12, 1.25, 6, shade(P.trunk, 0.92), Math.cos(la) * 0.5, 1.95, Math.sin(la) * 0.5, 0, 0, -a, Math.sin(a) * 0.4); }
+  const oak5 = [0x54a238, 0x68b748, 0x469430, 0x7cc452];
+  const oakB = [[1.5, 0.1, 3.7, 0.15, 1.1, 0.95, 1.1, 0.2], [1.25, 0.9, 3.3, 0.5, 1, 1, 1, 0.16], [1.15, -0.85, 3.4, -0.3, 1, 1, 1, 0.16],
+    [1.0, 0.25, 4.6, -0.2, 1, 1, 1, 0.14], [0.85, -0.35, 3.15, 1.0, 1, 0.95, 1, 0.14], [0.72, 0.6, 3.0, -0.95, 1, 0.95, 1, 0.12], [0.62, -0.15, 5.2, 0.25, 1, 1, 1, 0.1]];
+  for (const [r, x, y, z, sx, sy, sz, j] of oakB) g.ico(r, oak5[Math.floor((y * 3 + z) % 4)], x, y, z, sx, sy, sz, j, 1);
+  const oh = g.build();
+  g = new GB(512); g.cyl(0.26, 0.4, 2.4, 7, P.trunk, 0, 1.2, 0, 0.12, 0, 0, 0.04);
+  g.ico(1.6, oak5[0], 0, 3.8, 0, 1.1, 1, 1.1, 0.12, 1);
+  out[0] = { high: markShared(bakeShade(oh, 0, 5.7, 0.66, 1.18)), low: markShared(bakeShade(g.build(), 0, 5.7, 0.66, 1.18)) };
+  // сосна: ровный ствол, 9 узких рожков с длинными шпинделями (высокий узор)
+  const pn = [0x2a7044, 0x348650, 0x24663c, 0x3c9a58];
+  g = new GB(513);
+  g.cyl(0.17, 0.28, 2.1, 7, P.trunk, 0, 1.05, 0);
+  for (let i = 0; i < 9; i++) { const a = i / 9 * Math.PI * 2 + 0.2, y = 1.2 + Math.floor(i / 3) * 1.55;
+    g.cone(0.55 + (i % 2) * 0.08, 1.3, 9, pn[i % 4], Math.cos(a) * 0.82, y, Math.sin(a) * 0.82, Math.sin(a) * 0.5, 0, -Math.cos(a) * 0.5, 0.09); }
+  g.cone(0.24, 0.8, 6, pn[3], 0, 6.5, 0, 0, 0.3, 0, 0.1);
+  const ph = g.build();
+  g = new GB(514); g.cyl(0.2, 0.26, 1.9, 6, P.trunk, 0, 0.95, 0);
+  g.cone(1.6, 5.6, 7, pn[0], 0, 4.0, 0, 0, 0.2, 0, 0.08);
+  out[1] = { high: markShared(bakeShade(ph, 0.35, 7.0, 0.55, 1.18)), low: markShared(bakeShade(g.build(), 0.35, 7.0, 0.55, 1.18)) };
+  // берёза: бледный ствол с румянцем-почвой, ромбовидная крона
+  const br = [0x9ecf4a, 0xb6da58, 0x86bd42];
+  g = new GB(515);
+  g.cyl(0.12, 0.19, 4.0, 8, P.birchTrunk, 0, 2.0, 0, 0.05, 0, 0, 0.03);
+  for (let i = 0; i < 7; i++) g.box(0.09, 0.05, 0.18, 0x3a3832, 0.12 * (i % 2 ? 1 : -1), 0.4 + i * 0.5, 0.04 * (i % 3 - 1), 0, i * 1.4, 0);
+  const brB = [[1.1, 0.15, 4.5, 0, 1, 0.8, 1, 0.16], [0.85, 0.6, 3.7, 0.2, 1, 0.9, 1, 0.14], [0.78, -0.5, 3.8, -0.1, 1, 0.9, 1, 0.14], [0.7, 0.0, 5.3, 0.1, 1, 0.85, 1, 0.12], [0.66, 0.35, 4.7, -0.4, 1, 0.85, 1, 0.12], [0.6, -0.25, 4.8, 0.45, 1, 0.85, 1, 0.1]];
+  for (const [r, x, y, z, sx, sy, sz, j] of brB) g.oct(r, br[Math.floor((z * 2 + x) % 3)], x, y, z, 0.5, sx, sz, j);
+  const bh = g.build();
+  g = new GB(516); g.cyl(0.13, 0.17, 3.7, 6, P.birchTrunk, 0, 1.85, 0, 0.06, 0, 0, 0.03);
+  g.ico(1.15, br[0], 0, 4.4, 0, 0.95, 0.9, 0.95, 0.1, 1);
+  out[2] = { high: markShared(bakeShade(bh, 0.4, 5.9, 0.7, 1.14)), low: markShared(bakeShade(g.build(), 0.4, 5.9, 0.7, 1.14)) };
+  // исполин: трёхъярусный вееро-каркас, каждый ярус — по 6 ветвей со шпинделями
+  const ac = [0x378a3c, 0x449c44, 0x2f7436, 0x56a54e];
+  g = new GB(517);
+  g.cyl(0.6, 1.0, 5.0, 9, P.ancientTrunk, 0, 2.5, 0, 0.08, 0.1, 0, 0.12);
+  for (let i = 0; i < 8; i++) { const a = i / 8 * Math.PI * 2 + 0.2;
+    g.cone(0.45, 2.1, 6, shade(P.ancientTrunk, 0.9), Math.cos(a) * 1.0, 0.5, Math.sin(a) * 1.0, Math.sin(a) * 1.2, 0, -Math.cos(a) * 1.2, 0.12); }
+  for (let i = 0; i < 6; i++) { const a = i / 6 * Math.PI * 2, y = 4.4 + (i % 2) * 0.4;
+    g.cone(0.62, 2.6, 7, ac[i % 4], Math.cos(a) * 2.1, y, Math.sin(a) * 2.1, Math.sin(a) * 0.7, 0, -Math.cos(a) * 0.7, 0.14); }
+  g.ico(2.6, ac[0], 0, 7.4, 0, 1.25, 0.75, 1.25, 0.22, 1);
+  const ahn = g.build();
+  g = new GB(518); g.cyl(0.6, 0.9, 4.7, 7, P.ancientTrunk, 0, 2.35, 0);
+  g.ico(3.0, ac[0], 0, 7.0, 0, 1.25, 0.75, 1.25, 0.2, 1);
+  out[3] = { high: markShared(bakeShade(ahn, 0, 10.0, 0.55, 1.16)), low: markShared(bakeShade(g.build(), 0, 10.0, 0.55, 1.16)) };
+  return out;
+}
+
 function rockGeometriesBase() {
   const P = PALETTE, out = {};
   const pebbles = (g, n, col, R = 1.5) => { for (let i = 0; i < n; i++) { const a = i * 2.4 + 0.5, rr = R * (0.85 + (i % 3) * 0.15); g.dodec(0.16 + (i % 3) * 0.06, col, Math.cos(a) * rr, 0.06, Math.sin(a) * rr, 1, 0.6, 1, 0.05, i); } };
@@ -489,7 +549,78 @@ function rockGeometriesV3() {
   base[12] = { high: markShared(g.build()), low: base[12].low };
   return base;
 }
-export function rockGeometries() { return (SKIN3 || SKIN4) ? rockGeometriesV3() : rockGeometriesBase(); }
+// ---- «Версия 5 — шедевр»: скалы с нуля. Индексация прежняя (4 валун, 5 железо, 6 золото,
+// 7 куст, 8 саженец, 9/10/11/12 рудные узлы). out.berries сохраняется — сбор ягод не ломается.
+function rockGeometriesV5() {
+  const base = rockGeometriesBase(), P = PALETTE;
+  const u = (col, r, x, y, z, sx, sy, sz, j) => { const g = new GB(1); g.dodec(r, col, x, y, z, sx, sy, sz, j); return g.build(); };
+  // 4 валун: кристалл-ядро + сплетение глыб с поддержками
+  let g = new GB(601);
+  g.oct(1.05, P.rock[0], 0, 0.75, 0, 0.9, 0.7, 0.9, 0.12, 1);
+  g.dodec(0.78, P.rock[1], 0.95, 0.5, 0.6, 1.1, 0.75, 1, 0.16, 0.5);
+  g.dodec(0.66, P.rock[2], -0.85, 0.4, -0.5, 1.05, 0.8, 1, 0.14, 0.7);
+  g.dodec(0.5, shade(P.rock[0], 0.9), -0.3, 0.25, 1.0, 1, 0.75, 1, 0.1, 0.9);
+  for (let i = 0; i < 5; i++) { const a = i / 5 * Math.PI * 2 + 0.3; g.dodec(0.22 + (i % 2) * 0.06, shade(P.rock[1], 0.95), Math.cos(a) * 1.6, 0.08, Math.sin(a) * 1.6, 1, 0.7, 1, 0.05, i); }
+  base[4] = { high: markShared(bakeMoss(g.build(), 0x70a040, 0.55)), low: base[4].low };
+  // 5 железо: обсидиан-ядро + ржавые жилки
+  g = new GB(602);
+  g.oct(1.1, P.rockDark, 0, 0.65, 0, 0.85, 0.75, 0.85, 0.14, 1);
+  g.dodec(0.8, P.rock[1], -0.8, 0.4, 0.45, 1.1, 0.75, 1, 0.12, 0.4);
+  g.dodec(0.6, P.rockDark, 0.75, 0.3, -0.6, 1, 0.75, 1, 0.1, 0.6);
+  for (let i = 0; i < 10; i++) { const a = i / 10 * Math.PI * 2; g.box(0.3, 0.22, 0.26, i % 2 ? P.ironVein : 0xe29a60, Math.cos(a) * 1.0, 0.5 + (i % 3) * 0.3, Math.sin(a) * 0.9, a, i * 0.6, 0.5); }
+  base[5] = { high: markShared(g.build()), low: base[5].low };
+  // 6 золото: тело с «золотой жилой» и зёрнами
+  g = new GB(603);
+  g.dodec(1.2, P.rock[0], 0, 0.7, 0, 1.15, 0.8, 1.05, 0.15, 1);
+  g.oct(0.62, P.rock[2], 0.9, 0.45, -0.5, 1.1, 0.75, 1, 0.12, 0.5);
+  for (let i = 0; i < 9; i++) { const a = i / 9 * Math.PI * 2; g.cyl(0.08, 0.1, 0.4 + (i % 2) * 0.15, 6, P.goldVein, Math.cos(a) * 0.9, 0.35 + (i % 3) * 0.35, Math.sin(a) * 0.85, Math.sin(a) * 0.7, 0, -Math.cos(a) * 0.7, 0.05); }
+  base[6] = { high: markShared(bakeMoss(g.build(), 0x6f9a38, 0.25)), low: base[6].low };
+  // 7 куст: переползанная куча с плавными шариками
+  g = new GB(604);
+  g.dodec(0.95, shade(P.oak[0], 0.95), 0, 0.5, 0, 1.1, 0.7, 1.1, 0.1, 0.4);
+  g.oct(0.7, P.oak[1], 0.65, 0.42, 0.35, 1, 0.8, 1, 0.08, 0.7);
+  g.oct(0.62, shade(P.oak[0], 0.88), -0.6, 0.4, -0.3, 1, 0.8, 1, 0.08, 0.9);
+  g.oct(0.45, P.oak[1], 0.1, 0.35, -0.8, 1, 0.75, 1, 0.06, 1.1);
+  const bushH = g.build();
+  g = new GB(605); g.dodec(1.0, shade(P.oak[0], 0.95), 0, 0.5, 0, 1.1, 0.7, 1.1, 0, 0);
+  base[7] = { high: markShared(bakeShade(bushH, 0, 1.25, 0.72, 1.14)), low: markShared(bakeShade(g.build(), 0, 1.25, 0.72, 1.14)) };
+  // 8 саженец: бледный колодец с порослью
+  g = new GB(606);
+  g.cyl(0.06, 0.09, 0.8, 6, P.trunk, 0, 0.4, 0);
+  g.oct(0.26, P.oak[1], 0.12, 0.78, 0, 0.4, 1.3, 0.4, 0);
+  g.oct(0.22, P.oak[0], -0.14, 0.9, 0.06, 0.4, 1.3, 0.4, 0);
+  g.cyl(0.4, 0.45, 0.1, 7, PALETTE.dirt, 0, 0.03, 0);
+  base[8] = { high: markShared(g.build()) };
+  // 9 изумруд: жёлоб руды со сверкающими призмами
+  g = new GB(607);
+  g.dodec(1.3, shade(P.rock[0], 0.9), 0, 0.6, 0, 1.2, 0.85, 1.1, 0.14, 1);
+  crystal(g, P.emeraldVein, 0x9fffd2, 0, 1.5, 0, 1.35, 0.26, 0.1, -0.1);
+  for (let i = 0; i < 8; i++) { const a = i / 8 * Math.PI * 2 + 0.15; g.cyl(0.13, 0.17, 0.5 + (i % 3) * 0.12, 6, i % 2 ? P.emeraldVein : 0x24b868, Math.cos(a) * 0.85, 0.9 + (i % 3) * 0.14, Math.sin(a) * 0.75, Math.sin(a) * 0.8, 0, -Math.cos(a) * 0.8, 0.04); }
+  base[9] = { high: markShared(bakeMoss(g.build(), 0x6f9a38, 0.15)), low: base[9].low };
+  // 10 алмаз: геодезия с гранеными шипами
+  g = new GB(608);
+  g.oct(1.0, P.rock[0], 0, 0.8, 0, 0.95, 0.8, 0.95, 0.12, 1);
+  crystal(g, P.diamondVein, 0xf4fdff, 0.05, 1.7, 0, 1.55, 0.3, -0.08, 0.12);
+  for (let i = 0; i < 7; i++) { const a = i / 7 * Math.PI * 2, t = 0.5 + (i % 2) * 0.22; g.cone(0.16 + (i % 3) * 0.04, 0.6 + (i % 3) * 0.22, 6, i % 2 ? P.diamondVein : 0xbff4fb, Math.cos(a) * 0.75, 1.0 + t * 0.5, Math.sin(a) * 0.65, Math.sin(a) * t, 0, -Math.cos(a) * t, 0.04); }
+  base[10] = { high: markShared(bakeMoss(g.build(), 0x6f9a38, 0.12)), low: base[10].low };
+  // 11 обсидиан: вулканическая стена с подсвечивающими шипами
+  g = new GB(609);
+  g.box(2.4, 2.2, 1.6, 0x241b2e, 0, 1.1, 0);
+  g.box(2.2, 0.5, 1.4, 0x352845, 0, 0.4, 0.05, 0, 0.2, 0);
+  crystal(g, P.obsidianVein, 0xc9a4ff, 0, 1.7, 0, 1.5, 0.26, 0.08, -0.06);
+  for (let i = 0; i < 8; i++) { const a = i / 8 * Math.PI * 2; g.cone(0.2, 0.85, 6, i % 2 ? P.obsidianVein : 0x3b1f5e, Math.cos(a) * 0.8, 1.0 + (i % 3) * 0.15, Math.sin(a) * 0.7, Math.sin(a) * 0.5, 0, -Math.cos(a) * 0.5, 0.05); }
+  base[11] = { high: markShared(g.build()), low: base[11].low };
+  // 12 рудный узел: плит-стела с рубиновым ядром и гранеными кристаллами
+  g = new GB(610);
+  g.box(2.5, 3.0, 1.7, shade(P.rock[0], 0.9), 0, 1.5, 0);
+  g.box(2.3, 0.4, 1.5, shade(P.rock[1], 0.94), 0, 0.35, 0.05, 0, 0.15, 0);
+  for (let i = 0; i < 7; i++) { const a = i / 7 * Math.PI * 2 + 0.2; g.cone(0.18 + (i % 2) * 0.05, 0.8 + (i % 3) * 0.22, 6, i % 2 ? P.goldVein : P.ironVein, Math.cos(a) * 0.9, 1.2 + (i % 3) * 0.2, Math.sin(a) * 0.8, Math.sin(a) * 0.6, 0, -Math.cos(a) * 0.6, 0.05); }
+  g.oct(0.34, 0xff3b5c, 0, 2.5, 0, 0.3, 1.4, 0.3, 0.08);
+  base[12] = { high: markShared(g.build()), low: base[12].low };
+  return base;
+}
+
+export function rockGeometries() { return SKIN5 ? rockGeometriesV5() : (SKIN3 || SKIN4) ? rockGeometriesV3() : rockGeometriesBase(); }
 
 // ---------------------------------------------------------------- шахта
 export function createMineModel(m, oreType, world) {
@@ -541,8 +672,20 @@ export function createMineModel(m, oreType, world) {
     g.box(HW * 2 + 1.6, 0.55, 0.6, 0x6b4a2a, 0, H + 0.6, 0.1);
     g.box(1.6, 0.6, 0.12, 0xc9a66b, 0, H + 1.25, -0.1);
     g.oct(0.2, oreCol, 0, H + 1.25, -0.2, 0, 0, 0, 1, 1, 0.4);
-  } else {
-    // «Версия 3»: арочный оголовок с двускатной крышей, вывеской руды и фонарями
+  } else if (SKIN5) {
+    // «Версия 5»: монументальная арка — обрамление из тёмного камня, перекладина, руда-подсветка
+    g.cyl(0.3, 0.42, H + 2.2, 8, 0x4a3a33, -HW - 0.18, (H + 2.2) / 2, 0.1, 0, 0, 0.04);
+    g.cyl(0.3, 0.42, H + 2.2, 8, 0x4a3a33, HW + 0.18, (H + 2.2) / 2, 0.1, 0, 0, 0.04);
+    g.box(HW * 2 + 2.4, 0.42, 0.5, 0x4a3a33, 0, H + 2.0, 0.1);
+    g.box(HW * 2 + 2.5, 0.16, 2.1, 0x3a2d26, 0, H + 2.3, 0.45);
+    g.box(HW * 2 + 2.5, 0.16, 2.1, 0x5c463b, 0, H + 2.58, 0.35, 0.62, 0, 0);
+    g.box(2.3, 0.6, 0.16, oreCol, 0, H + 1.7, -0.35);
+    g.oct(0.26, oreCol2, 0, H + 1.7, -0.5, 0, 0, 0, 1, 1, 0.4);
+    g.oct(0.16, oreCol, 0.28, H + 1.84, -0.46, 0, 0.5, 0, 1, 1, 0.3);
+    g.box(0.16, H, 0.05, 0x5a4636, -HW - 0.16, H / 2 + 0.2, 0.16);
+    g.box(0.16, H, 0.05, 0x5a4636, HW + 0.16, H / 2 + 0.2, 0.16);
+  } else if (SKIN3 || SKIN4) {
+    // «Версия 3/4»: арочный оголовок с двускатной крышей, вывеской руды и фонарями
     g.cyl(0.26, 0.36, H + 1.7, 7, 0x6e4a2c, -HW - 0.15, (H + 1.7) / 2, 0.1);
     g.cyl(0.26, 0.36, H + 1.7, 7, 0x6e4a2c, HW + 0.15, (H + 1.7) / 2, 0.1);
     g.box(HW * 2 + 2.0, 0.3, 0.34, 0x7a5430, 0, H + 1.4, 0.1);
@@ -561,7 +704,16 @@ export function createMineModel(m, oreType, world) {
     g.dodec(1.05 + r() * 0.25, pick(P.rock, r), sd * (HW + 1.45), 0.35, -0.55, 1.1, 0.8, 1.0, 0.12, r() * 3);
     g.dodec(0.6 + r() * 0.2, pick(P.rock, r), sd * (HW + 2.6), 0.2, -1.4, 1, 0.75, 1, 0.1, r() * 3);
   }
-  if (SKIN3 || SKIN4) {
+  if (SKIN5) {
+    // «Версия 5»: террикон-друза — уступы руды и граненые кристаллы входа
+    g.dodec(1.55, shade(P.rock[1], 0.88), -(HW + 3.7), 0.45, 1.9 + r(), 1.3, 0.75, 1.1, 0.12, r() * 3);
+    g.dodec(1.15, shade(P.rock[0], 0.9), HW + 3.9, 0.36, 2.3 + r(), 1.15, 0.7, 1.05, 0.1, r() * 3);
+    g.dodec(0.85, shade(P.rock[2], 0.94), -(HW + 2.8), 0.28, -2.1, 1.15, 0.65, 1, 0.08, r() * 3);
+    for (let i = 0; i < 6; i++) {
+      const a = i / 6 * Math.PI * 2 + r();
+      crystal(g, oreCol, oreCol2, Math.cos(a) * (HW + 1.0), 0.55 + (i % 3) * 0.28, 1.4 + Math.sin(a) * 0.5, 0.55 + (i % 2) * 0.3, 0.14 + (i % 2) * 0.04, Math.sin(a) * 0.45, -Math.cos(a) * 0.45);
+    }
+  } else if (SKIN3 || SKIN4) {
     // «Версия 3/4»: террикончики отвалов и друза руды, подсвечивающая вход
     g.dodec(1.5 + r() * 0.3, shade(P.rock[1], 0.9), -(HW + 3.6), 0.42, 1.8 + r(), 1.25, 0.75, 1.1, 0.12, r() * 3);
     g.dodec(1.1 + r() * 0.25, shade(P.rock[0], 0.92), HW + 3.8, 0.34, 2.2 + r(), 1.15, 0.7, 1.05, 0.1, r() * 3);
@@ -860,19 +1012,20 @@ export function unitPartGeos(color, hairIdx = 0) {
     low.box(0.36, 0.36, 0.34, sk, 0, 1.72, 0);
     low.box(0.16, 0.62, 0.17, shirt, -0.33, 1.15, 0);
     low.box(0.16, 0.62, 0.17, shirt, 0.33, 1.15, 0);
-    if (SKIN4) {
-      // «Версия 4»: слоёная одежда поверх базовой фигуры (анимация не задета — те же группы)
-      body.box(0.54, 0.16, 0.34, dark, 0, 1.03, 0);                       // кайма туники
-      body.box(0.07, 0.62, 0.03, 0x4a3220, 0.1, 1.2, 0.17, 0.3, 0, 0.12);  // перевязь через грудь
-      body.box(0.08, 0.1, 0.05, 0xd9a520, 0.18, 1.02, 0.16);              // пряжка на перевязи
-      body.box(0.16, 0.09, 0.32, dark, -0.25, 1.5, 0);                    // наплечники
-      body.box(0.16, 0.09, 0.32, dark, 0.25, 1.5, 0);
-      body.box(0.13, 0.15, 0.07, 0x6b4a2a, -0.2, 0.95, 0.18);             // сумка на поясе
-      body.box(0.36, 0.08, 0.05, HAIR[hairIdx], 0, 1.88, 0.15);           // чёлка
-      body.box(0.46, 0.3, 0.06, shade(shirt, 0.55), 0, 1.28, -0.19);      // складка плаща сзади
-      arm.box(0.17, 0.07, 0.18, dark, 0, -0.35, 0);                       // манжеты
-      leg.box(0.22, 0.14, 0.24, shade(BOOTS, 1.25), 0, -0.52, 0.01);      // верх сапога
-      leg.box(0.23, 0.06, 0.31, 0x2e2620, 0, -0.81, 0.03);                // подошва
+    if (SKIN5) {
+      // «Версия 5»: новаторская одежда — веерообразные рукава, чёткие наплечники,
+      // кожаная перевязь, кайма, сумка, чёлка, капюшон-плащ
+      body.box(0.55, 0.14, 0.35, dark, 0, 1.02, 0);                      // кайма ворота
+      body.box(0.08, 0.55, 0.025, 0x5a3d24, 0.1, 1.18, 0.18, 0.3, 0, 0.1); // перевязь
+      body.box(0.07, 0.09, 0.05, 0xe8b83a, 0.18, 1.15, 0.17);            // пряжка
+      body.box(0.18, 0.1, 0.34, dark, -0.26, 1.52, 0, 0, 0, 0.3);        // наплечник
+      body.box(0.18, 0.1, 0.34, dark, 0.26, 1.52, 0, 0, 0, -0.3);
+      body.box(0.14, 0.17, 0.08, 0x6b4a2a, -0.21, 0.95, 0.2);            // сумка
+      body.box(0.38, 0.07, 0.05, HAIR[hairIdx], 0, 1.9, 0.14);           // чёлка
+      body.box(0.48, 0.32, 0.07, shade(shirt, 0.5), 0, 1.3, -0.2);       // плащ-капелюш
+      arm.box(0.19, 0.08, 0.19, dark, 0, -0.32, 0);                      // манжеты
+      leg.box(0.23, 0.15, 0.25, shade(BOOTS, 1.22), 0, -0.5, 0.01);      // верх сапога
+      leg.box(0.24, 0.06, 0.32, 0x2c241d, 0, -0.79, 0.03);               // подошва
     }
     return { body: body.build(), leg: leg.build(), arm: arm.build(), low: low.build() };
   });
@@ -1187,7 +1340,30 @@ function flagPole(g, color, x, y, z, h = 2.4) {
   g.box(0.04, 0.6, 0.9, color, x, y + h - 0.35, z + 0.47);
 }
 export function heartStoneGeometry() {
-  if (SKIN3 || SKIN4) {
+  if (SKIN5) {
+    // «Версия 5»: сияющий шестигранный кристалл — пояс, ореол, остриё и подножный диск
+    const pts = [];
+    const top = new THREE.Vector3(0, 3.0, 0), bot = new THREE.Vector3(0, -1.8, 0);
+    const ring = [], ring2 = [];
+    for (let i = 0; i < 6; i++) { const a = i / 6 * Math.PI * 2; ring.push(new THREE.Vector3(Math.cos(a) * 1.15, 0, Math.sin(a) * 1.15)); ring2.push(new THREE.Vector3(Math.cos(a + 0.5) * 0.78, 1.4, Math.sin(a + 0.5) * 0.78)); }
+    const tri = (a, b, c) => pts.push(a.x, a.y, a.z, b.x, b.y, b.z, c.x, c.y, c.z);
+    for (let i = 0; i < 6; i++) {
+      const a = ring[i], b = ring[(i + 1) % 6], c = ring2[i], d = ring2[(i + 1) % 6];
+      tri(a, c, b); tri(b, c, d);
+      tri(c, top, d);
+      tri(bot, a, b);
+    }
+    for (let i = 0; i < 6; i++) { const a = i / 6 * Math.PI * 2; const o = new THREE.Vector3(Math.cos(a) * 2.15, 0.9, Math.sin(a) * 2.15), o2 = new THREE.Vector3(Math.cos(a) * 2.15, -0.35, Math.sin(a) * 2.15);
+      tri(o, o2, new THREE.Vector3(Math.cos(a + 0.5) * 0.95, 1.5, Math.sin(a + 0.5) * 0.95));
+      tri(o, new THREE.Vector3(Math.cos(a) * 0.6, -0.1, Math.sin(a) * 0.6), o2);
+    }
+    for (let i = 0; i < 6; i++) { const a = i / 6 * Math.PI * 2, s = new THREE.Vector3(Math.cos(a) * 1.5, -1.75, Math.sin(a) * 1.5);
+      tri(s, new THREE.Vector3(Math.cos(a + 0.52) * 0.55, -1.75, Math.sin(a + 0.52) * 0.55), new THREE.Vector3(Math.cos(a + 1.04) * 1.5, -1.75, Math.sin(a + 1.04) * 1.5)); }
+    const g5 = new THREE.BufferGeometry();
+    g5.setAttribute('position', new THREE.Float32BufferAttribute(pts, 3));
+    g5.computeVertexNormals();
+    return g5;
+  } else if (SKIN3 || SKIN4) {
     // «Версия 3/4»: гранёный кристалл — восьмиугольный пояс, второе кольцо выше, остриё выше
     const pts = [];
     const top = new THREE.Vector3(0, 2.75, 0), bot = new THREE.Vector3(0, -1.7, 0);

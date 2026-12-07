@@ -1,0 +1,112 @@
+/* =====================================================================
+   «Камень Сердца — Версия 5 (шедевр)»: абсолютно новый оформленный слой
+   поверх каркаса Версии 4. Глубокое индиговое стекло, янтарно-золотой
+   свет, позолоченные кромки, парящие авроры экрана, летящие блики.
+   ===================================================================== */
+:root {
+  --panel: linear-gradient(180deg, rgba(20, 22, 40, 0.88), rgba(10, 10, 24, 0.93));
+  --gold: #f0c26b;
+  --gold2: #d9a24a;
+  --accent: #9db4ff;
+}
+
+/* фоновая дымка: два тёплых и один холодный луч — «свет изнутри мира» */
+body::after {
+  background:
+    radial-gradient(62% 44% at 2% 96%, rgba(240, 194, 107, 0.13), transparent 62%),
+    radial-gradient(50% 36% at 98% 2%, rgba(157, 180, 255, 0.13), transparent 62%),
+    radial-gradient(40% 30% at 60% 50%, rgba(240, 194, 107, 0.06), transparent 70%),
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='140' height='140'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='2'/%3E%3CfeColorMatrix values='0 0 0 0 1 0 0 0 0 1 0 0 0 0 1 0 0 0 0.06 0'/%3E%3C/filter%3E%3Crect width='140' height='140' filter='url(%23n)'/%3E%3C/svg%3E");
+}
+
+/* поверхности: глубокое стекло с верхним бликом и позолоченным ореолом */
+.res, .tbtn, #panel, .mcard, #inspect, .toast, #modeHint, #basePick, #coordBar, .auth-card, #tooltip {
+  box-shadow: 0 18px 46px rgba(2, 4, 12, 0.55),
+              0 0 0 1px rgba(240, 194, 107, 0.13),
+              inset 0 1px 0 rgba(255, 255, 255, 0.1),
+              inset 0 0 28px rgba(240, 194, 107, 0.045);
+}
+/* тонкая позолоченная кромка поверх поверхностей */
+.res::after, .mcard::after {
+  content: ''; position: absolute; inset: 0; border-radius: inherit; padding: 1px; pointer-events: none;
+  background: linear-gradient(150deg, rgba(240, 194, 107, 0.5), transparent 38%, transparent 62%, rgba(157, 180, 255, 0.42));
+  -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+  -webkit-mask-composite: xor; mask-composite: exclude;
+}
+
+/* кнопки: свирепый позолоченный свипо-блик */
+.btn { position: relative; overflow: hidden; border-radius: inherit; }
+.btn::after {
+  content: ''; position: absolute; top: 0; left: -62%; width: 42%; height: 100%;
+  background: linear-gradient(100deg, transparent, rgba(255, 236, 205, 0.22), transparent);
+  transform: skewX(-16deg); transition: left .5s ease; pointer-events: none;
+}
+.btn:hover::after { left: 132%; }
+.btn:hover { box-shadow: 0 8px 26px rgba(240, 194, 107, 0.18), inset 0 1px 0 rgba(255, 255, 255, 0.12); }
+
+/* док вкладок: активная — теплое сияние и позолоченный ореол */
+html:not(.touch) #ptabs { border-radius: 20px; }
+html:not(.touch) #ptabs button.on {
+  background: linear-gradient(180deg, rgba(240, 194, 107, 0.22), rgba(157, 180, 255, 0.1));
+  box-shadow: 0 0 20px rgba(240, 194, 107, 0.2) inset, 0 0 12px rgba(240, 194, 107, 0.12);
+  color: #fff;
+}
+html:not(.touch) #ptabs button.on .ico svg { filter: drop-shadow(0 0 7px rgba(240, 194, 107, 0.65)); }
+@keyframes v5pulse { 0%, 100% { box-shadow: 0 0 20px rgba(240, 194, 107, 0.2) inset, 0 0 12px rgba(240, 194, 107, 0.12); } 50% { box-shadow: 0 0 30px rgba(240, 194, 107, 0.32) inset, 0 0 22px rgba(240, 194, 107, 0.24); } }
+html:not(.touch) #ptabs button.on { animation: v5pulse 3.2s ease-in-out infinite; }
+
+/* ресурсы: теплое золотое свечение чисел */
+.res b { text-shadow: 0 0 9px rgba(240, 194, 107, 0.3); }
+.res { border-color: rgba(240, 194, 107, 0.12); }
+
+/* модалки: глубокое стекло, мягкое размытие, золотое заглавие */
+#modal { backdrop-filter: blur(7px); -webkit-backdrop-filter: blur(7px); }
+.mcard { box-shadow: 0 34px 88px rgba(0, 0, 0, 0.65), 0 0 0 1px rgba(240, 194, 107, 0.15), inset 0 1px 0 rgba(255, 255, 255, 0.1); }
+
+/* экран входа: парящие авроры — золотой и синий танец */
+@keyframes v5aur1 {
+  0%, 100% { transform: translate(-7%, 0) rotate(-2.5deg); opacity: 0.82; }
+  50% { transform: translate(8%, 4%) rotate(1.5deg); opacity: 1; }
+}
+@keyframes v5aur2 {
+  0%, 100% { transform: translate(6%, 2%) rotate(1.5deg); opacity: 0.9; }
+  50% { transform: translate(-8%, -3%) rotate(-2deg); opacity: 0.68; }
+}
+.screen { position: relative; overflow: hidden; }
+.screen::after {
+  content: ''; position: absolute; inset: -22%; pointer-events: none;
+  background:
+    radial-gradient(40% 28% at 28% 30%, rgba(240, 194, 107, 0.16), transparent 70%),
+    radial-gradient(36% 26% at 70% 58%, rgba(157, 180, 255, 0.15), transparent 70%);
+  animation: v5aur1 15s ease-in-out infinite alternate;
+}
+.screen::before {
+  content: ''; position: absolute; inset: -18%; pointer-events: none;
+  background:
+    radial-gradient(30% 22% at 75% 25%, rgba(240, 194, 107, 0.12), transparent 70%),
+    radial-gradient(28% 20% at 22% 65%, rgba(157, 180, 255, 0.12), transparent 70%);
+  animation: v5aur2 19s ease-in-out infinite alternate;
+}
+.screen .auth-card { z-index: 2; }
+
+/* заголовок логотипа: медленное переливание золота */
+@keyframes v5sheen { to { background-position: 200% center; } }
+.logo h1 {
+  background: linear-gradient(90deg, #fff 15%, #ffe9c4 38%, #f0c26b 55%, #9db4ff 75%, #fff 92%);
+  background-size: 200% auto;
+  -webkit-background-clip: text; background-clip: text;
+  animation: v5sheen 7s linear infinite;
+}
+
+/* ползунки: золотое свечение с мягким пульсом */
+@keyframes v5range { 0%, 100% { filter: drop-shadow(0 0 5px rgba(240, 194, 107, 0.35)); } 50% { filter: drop-shadow(0 0 9px rgba(240, 194, 107, 0.55)); } }
+input[type="range"] { filter: drop-shadow(0 0 5px rgba(240, 194, 107, 0.35)); animation: v5range 3.6s ease-in-out infinite; }
+
+/* кнопки-переключатели ( онлайн/стройка ) — тонкая золотая кромка в фокусе */
+input[type="checkbox"]:focus-visible, select:focus-visible, input:focus-visible {
+  outline: 1px solid rgba(240, 194, 107, 0.5);
+  outline-offset: 2px;
+}
+
+/* карточки инспекции: мягкое воздушное свечение при наведении */
+.ucard:hover { box-shadow: 0 10px 30px rgba(0, 0, 0, 0.5), 0 0 0 1px rgba(240, 194, 107, 0.28), inset 0 1px 0 rgba(255, 255, 255, 0.1); }
